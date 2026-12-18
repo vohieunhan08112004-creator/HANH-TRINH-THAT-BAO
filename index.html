@@ -1,0 +1,2153 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hành Trình Thất Bảo — Giai Đoạn 2 (Đợt 1)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      user-select: none;
+    }
+    #game-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    .glass {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .glass-light {
+      background: rgba(30, 41, 59, 0.88);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .touch-btn {
+      width: 54px;
+      height: 54px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.58);
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      color: #f8fafc;
+      font-weight: 800;
+      font-size: 13px;
+      touch-action: none;
+      transition: transform 0.08s ease, background 0.08s ease;
+    }
+    .touch-btn:active, .touch-btn.active {
+      transform: scale(0.92);
+      background: rgba(245, 158, 11, 0.45);
+      border-color: rgba(251, 191, 36, 0.9);
+    }
+    .stat-bar {
+      height: 10px;
+      border-radius: 9999px;
+      background: rgba(15, 23, 42, 0.7);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .stat-fill {
+      height: 100%;
+      transition: width 0.12s linear;
+    }
+    .race-card {
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .race-card:hover {
+      transform: translateY(-3px);
+    }
+    .race-card.selected {
+      box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.95), 0 18px 36px -12px rgba(0,0,0,0.65);
+    }
+    .kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 5px;
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.22);
+      font-size: 10px;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+    @media (max-width: 640px) {
+      .touch-btn { width: 48px; height: 48px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD Top (hidden on race select) -->
+    <div id="hud" class="hidden pointer-events-none fixed inset-x-0 top-0 p-2 sm:p-3 flex flex-wrap items-start justify-between gap-2 z-20">
+      <!-- Left: Player Vitals -->
+      <div class="glass rounded-2xl p-2.5 sm:p-3 w-[235px] sm:w-[270px] pointer-events-auto shadow-xl">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <div class="flex items-center gap-2 min-w-0">
+            <div id="hud-avatar" class="w-8 h-8 rounded-full flex items-center justify-center font-black text-xs border-2 border-amber-300 shrink-0">NT</div>
+            <div class="min-w-0">
+              <div id="hud-race" class="text-xs sm:text-sm font-extrabold leading-tight truncate text-amber-300">Tộc Nhân Tâm</div>
+              <div class="text-[11px] text-slate-300 leading-tight">Sức mạnh: <span id="hud-power" class="font-bold text-white">100</span></div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-[11px] font-bold text-amber-300">🟡 <span id="hud-gold">0</span> · 💎 <span id="hud-stones">0</span>/7</div>
+            <div class="text-[10px] text-emerald-300 font-semibold">Tiềm năng: <span id="hud-pot">0</span></div>
+          </div>
+        </div>
+        <!-- HP -->
+        <div class="flex items-center gap-1.5 mb-1">
+          <span class="text-[10px] font-bold text-rose-300 w-5">HP</span>
+          <div class="stat-bar flex-1">
+            <div id="bar-hp" class="stat-fill bg-gradient-to-r from-rose-600 to-rose-400" style="width:100%"></div>
+          </div>
+          <span id="txt-hp" class="text-[10px] font-bold text-slate-100 w-16 text-right">120/120</span>
+        </div>
+        <!-- KI -->
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] font-bold text-sky-300 w-5">KI</span>
+          <div class="stat-bar flex-1">
+            <div id="bar-ki" class="stat-fill bg-gradient-to-r from-sky-600 to-cyan-300" style="width:100%"></div>
+          </div>
+          <span id="txt-ki" class="text-[10px] font-bold text-slate-100 w-16 text-right">100/100</span>
+        </div>
+      </div>
+
+      <!-- Center: Quest Tracker -->
+      <div id="quest-box" class="glass rounded-2xl px-3 py-2 max-w-[320px] flex-1 min-w-[200px] pointer-events-auto shadow-xl hidden sm:block">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">📜 Nhiệm vụ hiện tại</span>
+          <span id="quest-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30">1/3</span>
+        </div>
+        <div id="quest-title" class="text-xs font-bold text-white mt-0.5">Khởi Đầu Luyện Võ</div>
+        <div id="quest-progress" class="text-[11px] text-slate-300 mt-0.5">Gặp Trưởng Làng An (←) để nhận nhiệm vụ.</div>
+        <div id="boss-alert-pill" class="hidden mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-600/35 text-purple-200 border border-purple-400/50 truncate"></div>
+      </div>
+
+      <!-- Right: Quick Actions -->
+      <div class="flex items-center gap-1.5 pointer-events-auto">
+        <button id="btn-upgrade" class="glass hover:bg-slate-800/90 rounded-xl px-2.5 py-2 text-[11px] sm:text-xs font-bold text-amber-300 flex items-center gap-1.5 shadow-lg transition cursor-pointer">
+          <span>⚡</span>
+          <span>Nâng cấp</span>
+          <span id="dot-upgrade" class="hidden w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        </button>
+        <button id="btn-settings" title="Cài đặt & Hướng dẫn" class="glass hover:bg-slate-800/90 rounded-xl px-2.5 py-2 text-[11px] sm:text-xs font-bold text-slate-100 flex items-center gap-1.5 shadow-lg transition cursor-pointer">
+          <span>⚙️</span>
+          <span class="hidden sm:inline">Cài đặt</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile compact quest bar -->
+    <div id="quest-mobile" class="hidden sm:hidden fixed top-[108px] left-2 right-2 z-20 pointer-events-none">
+      <div class="glass rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+        <span id="quest-mobile-text" class="truncate text-slate-100 font-medium">📜 Gặp Trưởng Làng An (←)</span>
+        <span id="quest-mobile-badge" class="text-amber-300 font-bold shrink-0">1/3</span>
+      </div>
+    </div>
+
+    <!-- Mini zone label -->
+    <div id="zone-banner" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
+      <div class="glass rounded-full px-4 py-1 text-xs font-bold tracking-wide text-amber-200 shadow-lg"></div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-none">
+      <div class="glass-light rounded-2xl px-4 py-2 text-xs sm:text-sm font-bold text-amber-200 shadow-2xl border border-amber-400/40 text-center max-w-[90vw]"></div>
+    </div>
+
+
+
+    <!-- Touch / On-screen Controls -->
+    <div id="touch-controls" class="hidden fixed inset-x-0 bottom-3 px-3 sm:px-5 flex items-end justify-between z-20 pointer-events-none">
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="t-left" class="touch-btn" aria-label="Trái">◀</button>
+        <button id="t-right" class="touch-btn" aria-label="Phải">▶</button>
+      </div>
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="t-npc" class="touch-btn hidden !bg-amber-500/80 !border-amber-200 !text-slate-950" aria-label="Nói chuyện">NPC</button>
+        <button id="t-heal" class="touch-btn !w-11 !h-11 !text-[11px] !bg-emerald-700/70" aria-label="Tụ khí">Hồi</button>
+        <button id="t-jump" class="touch-btn !bg-slate-800/75" aria-label="Nhảy">Nhảy</button>
+        <button id="t-skill" class="touch-btn !bg-sky-600/75 !border-sky-300" aria-label="Chiêu">Chiêu</button>
+        <button id="t-atk" class="touch-btn !w-[60px] !h-[60px] !bg-amber-500/80 !border-amber-200 !text-slate-950" aria-label="Đánh">Đánh</button>
+      </div>
+    </div>
+
+    <!-- Race Select Overlay -->
+    <div id="select-screen" class="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+      <div class="absolute inset-0 bg-slate-950/65 backdrop-blur-sm"></div>
+      <div class="relative z-10 w-full max-w-4xl glass rounded-3xl p-4 sm:p-7 shadow-2xl border border-white/15 my-auto">
+        <div class="text-center mb-5">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[11px] font-bold uppercase tracking-wider mb-2">
+            Bản MVP Giai Đoạn 1 · Chạy thẳng trên Web
+          </div>
+          <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white">Hành Trình Thất Bảo</h1>
+          <p class="text-xs sm:text-sm text-slate-300 mt-1.5 max-w-xl mx-auto">
+            Chọn 1 trong 3 tộc để bắt đầu cày sức mạnh, cộng điểm tiềm năng và thu thập manh mối cổ vật đầu tiên tại <span class="text-amber-200 font-semibold">Làng Khởi Nguyên</span>.
+          </p>
+        </div>
+
+        <div id="race-grid" class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4"></div>
+
+        <div class="mt-5 flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-white/10">
+          <div class="text-[11px] sm:text-xs text-slate-300 text-center sm:text-left">
+            Dùng chung 1 bản đồ & 3 nhiệm vụ mở đầu. Có thể đổi tộc hoặc tiếp tục cày bất cứ lúc nào.
+          </div>
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <button id="btn-continue" class="hidden flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs sm:text-sm font-bold text-white transition cursor-pointer">
+              Tiếp tục bản cũ
+            </button>
+            <button id="btn-start" class="flex-1 sm:flex-none px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-xs sm:text-sm font-black text-slate-950 shadow-lg shadow-amber-500/25 transition cursor-pointer">
+              Bắt Đầu Hành Trình
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Upgrade Modal -->
+    <div id="upgrade-modal" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3">
+      <div id="upgrade-backdrop" class="absolute inset-0 bg-slate-950/60 backdrop-blur-xs"></div>
+      <div class="relative z-10 w-full max-w-md glass-light rounded-3xl p-4 sm:p-5 shadow-2xl border border-amber-400/25">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-black text-white">⚡ Nâng Cấp Tiềm Năng</h2>
+            <p class="text-[11px] text-slate-300">Tiềm năng hiện có: <span id="up-pot" class="font-extrabold text-emerald-300">0</span> điểm</p>
+          </div>
+          <button id="btn-close-upgrade" class="w-8 h-8 rounded-full bg-slate-700/80 hover:bg-slate-600 text-white font-bold cursor-pointer">✕</button>
+        </div>
+        <div id="upgrade-list" class="space-y-2.5"></div>
+        <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-300">
+          <span>Chiêu tộc: <strong id="up-skill" class="text-sky-300">Khí Chưởng</strong></span>
+          <span>Sức mạnh: <strong id="up-power" class="text-amber-300">100</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- NPC Dialog Modal -->
+    <div id="npc-modal" class="hidden fixed inset-0 z-30 flex items-end sm:items-center justify-center p-3 sm:p-4">
+      <div id="npc-backdrop" class="absolute inset-0 bg-slate-950/50"></div>
+      <div class="relative z-10 w-full max-w-lg glass-light rounded-3xl p-4 sm:p-5 shadow-2xl border border-amber-300/35 mb-14 sm:mb-0">
+        <div class="flex items-start gap-3">
+          <div id="npc-icon" class="w-12 h-12 rounded-2xl bg-amber-500/20 border-2 border-amber-400/60 flex items-center justify-center text-2xl shrink-0">👴</div>
+          <div class="flex-1 min-w-0">
+            <div id="npc-title" class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Trưởng Làng An</div>
+            <p id="npc-text" class="text-xs sm:text-sm text-slate-100 leading-relaxed mt-1"></p>
+            <div id="npc-reward" class="hidden mt-2 text-[11px] font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-400/25 rounded-xl px-2.5 py-1.5"></div>
+          </div>
+        </div>
+        <div class="mt-4 flex items-center justify-end gap-2">
+          <button id="btn-npc-close" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white cursor-pointer">Đóng</button>
+          <button id="btn-npc-action" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-black text-slate-950 cursor-pointer">Nhận nhiệm vụ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3">
+      <div id="settings-backdrop" class="absolute inset-0 bg-slate-950/60 backdrop-blur-xs"></div>
+      <div class="relative z-10 w-full max-w-md glass-light rounded-3xl p-4 sm:p-5 shadow-2xl border border-white/20">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-base sm:text-lg font-black text-white">⚙️ Cài đặt & Hướng dẫn</h2>
+          <button id="btn-close-settings" class="w-8 h-8 rounded-full bg-slate-700/80 hover:bg-slate-600 text-white font-bold cursor-pointer">✕</button>
+        </div>
+
+        <div class="space-y-2 mb-4">
+          <div class="flex items-center justify-between rounded-2xl bg-slate-900/70 border border-white/10 px-3.5 py-2.5">
+            <span class="text-xs sm:text-sm font-semibold text-slate-100">Âm thanh</span>
+            <button id="btn-audio" type="button" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white cursor-pointer">🔊 Đang bật</button>
+          </div>
+          <div class="flex items-center justify-between rounded-2xl bg-slate-900/70 border border-white/10 px-3.5 py-2.5">
+            <span class="text-xs sm:text-sm font-semibold text-slate-100">Nút cảm ứng màn hình</span>
+            <button id="btn-toggle-touch" type="button" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white cursor-pointer">Đang hiện</button>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/70 border border-white/10 p-3.5 mb-4">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300 mb-2">Hướng dẫn phím điều khiển</div>
+          <div class="grid grid-cols-2 gap-y-2 gap-x-3 text-xs text-slate-200">
+            <div class="flex items-center gap-1.5"><span class="kbd">A</span><span class="kbd">D</span><span>Chạy trái/phải</span></div>
+            <div class="flex items-center gap-1.5"><span class="kbd">W</span><span class="kbd">Space</span><span>Nhảy (x2)</span></div>
+            <div class="flex items-center gap-1.5"><span class="kbd">J</span><span class="kbd">Z</span><span>Đánh thường</span></div>
+            <div class="flex items-center gap-1.5"><span class="kbd">K</span><span class="kbd">X</span><span id="hint-skill-name">Khí Chưởng</span></div>
+            <div class="flex items-center gap-1.5"><span class="kbd">H</span><span>Tụ khí hồi phục</span></div>
+            <div class="flex items-center gap-1.5"><span class="kbd">E</span><span>NPC / Vào cổng</span></div>
+            <div class="flex items-center gap-1.5 col-span-2"><span class="kbd">U</span><span>Mở nhanh bảng nâng cấp tiềm năng</span></div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2">
+          <button id="btn-switch" type="button" class="px-4 py-2 rounded-xl bg-rose-600/80 hover:bg-rose-500 text-xs font-bold text-white cursor-pointer">↺ Đổi tộc khác</button>
+          <button id="btn-settings-done" type="button" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-black text-slate-950 cursor-pointer">Quay lại chơi</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory Modal (Phase 1 Clear) -->
+    <div id="victory-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3">
+      <div class="absolute inset-0 bg-slate-950/70 backdrop-blur-sm"></div>
+      <div class="relative z-10 w-full max-w-md glass-light rounded-3xl p-6 text-center shadow-2xl border border-amber-400/50">
+        <div class="text-5xl mb-2">🌟</div>
+        <div id="victory-kicker" class="text-[11px] font-extrabold uppercase tracking-widest text-amber-300">Hoàn Thành Chương 1</div>
+        <h2 id="victory-title" class="text-2xl font-black text-white mt-1">Đá Linh Khí Số 1!</h2>
+        <p id="victory-summary" class="text-xs sm:text-sm text-slate-200 mt-2 leading-relaxed"></p>
+        <div class="mt-5 flex flex-col sm:flex-row gap-2">
+          <button id="btn-victory-continue" class="flex-1 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs sm:text-sm font-black text-slate-950 cursor-pointer">
+            Ở lại cày tiếp
+          </button>
+          <button id="btn-victory-restart" class="flex-1 px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs sm:text-sm font-bold text-white cursor-pointer">
+            Thử tộc khác
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const SAVE_KEY = 'hanh_trinh_that_bao_mvp_v1';
+      const WORLD_W = 2450;
+      const GROUND_Y_RATIO = 0.78;
+      const GRAVITY = 1550;
+
+      // 3 original races honoring the classic balanced / mystic / bruiser triangle
+      const RACES = {
+        nhantam: {
+          id: 'nhantam',
+          code: 'NT',
+          name: 'Tộc Nhân Tâm',
+          tagline: 'Cân bằng · Linh hoạt',
+          desc: 'Công thủ toàn diện, hồi KI nhanh, dễ kiểm soát nhịp đánh và giữ khoảng cách an toàn.',
+          color: '#f97316',
+          accent: '#38bdf8',
+          hair: '#0f172a',
+          skin: '#fde68a',
+          badgeClass: 'bg-orange-500/20 text-orange-300 border-orange-400/40',
+          avatarBg: 'bg-orange-500 text-slate-950',
+          stats: { maxHp: 120, maxKi: 100, atk: 14, crit: 10, speed: 275, kiRegen: 9, hpRegen: 2.2 },
+          skill: { name: 'Khí Chưởng', short: 'Chưởng', kiCost: 18, cd: 0.9, mult: 2.0, type: 'beam' },
+          bars: { hp: 68, ki: 70, atk: 74 }
+        },
+        linhmoc: {
+          id: 'linhmoc',
+          code: 'LM',
+          name: 'Tộc Linh Mộc',
+          tagline: 'Bền bỉ · Hồi phục',
+          desc: 'Lượng KI dồi dào, cày quái lâu không cần nghỉ, chiêu thức vừa công vừa hồi máu.',
+          color: '#10b981',
+          accent: '#6ee7b7',
+          hair: '#064e3b',
+          skin: '#bbf7d0',
+          badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
+          avatarBg: 'bg-emerald-500 text-slate-950',
+          stats: { maxHp: 110, maxKi: 155, atk: 11, crit: 8, speed: 262, kiRegen: 13.5, hpRegen: 4.5 },
+          skill: { name: 'Tụ Sinh Lực', short: 'Sinh Lực', kiCost: 24, cd: 1.5, mult: 1.5, healPct: 0.22, type: 'mystic' },
+          bars: { hp: 60, ki: 96, atk: 58 }
+        },
+        chienlang: {
+          id: 'chienlang',
+          code: 'CL',
+          name: 'Tộc Chiến Lang',
+          tagline: 'Bộc phát · Chí mạng',
+          desc: 'HP dày và sát thương đòn đánh rất đau, cực mạnh khi áp sát hạ gục boss nhanh.',
+          color: '#ef4444',
+          accent: '#fbbf24',
+          hair: '#1e1b4b',
+          skin: '#fed7aa',
+          badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-400/40',
+          avatarBg: 'bg-rose-500 text-white',
+          stats: { maxHp: 155, maxKi: 85, atk: 18, crit: 18, speed: 255, kiRegen: 6.5, hpRegen: 2.0 },
+          skill: { name: 'Nộ Quyền', short: 'Nộ Quyền', kiCost: 20, cd: 1.1, mult: 2.8, type: 'nova' },
+          bars: { hp: 96, ki: 54, atk: 96 }
+        }
+      };
+
+      const MAPS = {
+        village: {
+          id: 'village',
+          name: 'Làng Khởi Nguyên',
+          npc: { x: 190, w: 38, h: 64, name: 'Trưởng Làng An', icon: '👴' },
+          portal: { x: 2355, toMap: 'desert', spawnX: 160, label: 'Sang Sa Mạc' },
+          platforms: [
+            { x: 520, yOffset: 115, w: 170 },
+            { x: 860, yOffset: 155, w: 150 },
+            { x: 1340, yOffset: 120, w: 180 },
+            { x: 1760, yOffset: 145, w: 165 }
+          ],
+          zones: [
+            { from: 0, to: 520, name: 'Làng Khởi Nguyên (Khu An Toàn)' },
+            { from: 520, to: 1180, name: 'Bãi Tập Bù Nhìn' },
+            { from: 1180, to: 1860, name: 'Đồi Dã Thú' },
+            { from: 1860, to: 2450, name: 'Bãi Đá Cổ · Thủ Lĩnh Đồi Nhỏ' }
+          ],
+          enemies: [
+            { kind: 'dummy', x: 640 },
+            { kind: 'dummy', x: 820 },
+            { kind: 'dummy', x: 1010 },
+            { kind: 'beast', x: 1290 },
+            { kind: 'beast', x: 1510 },
+            { kind: 'beast', x: 1730 },
+            { kind: 'boss', x: 2150 }
+          ],
+          safeTo: 500
+        },
+        desert: {
+          id: 'desert',
+          name: 'Thảo Nguyên Gió & Sa Mạc Đỏ',
+          npc: { x: 240, w: 38, h: 64, name: 'Mạo Hiểm Giả Ly', icon: '🧭' },
+          portal: { x: 95, toMap: 'village', spawnX: 2240, label: 'Về Làng' },
+          platforms: [
+            { x: 560, yOffset: 118, w: 180 },
+            { x: 920, yOffset: 160, w: 160 },
+            { x: 1420, yOffset: 125, w: 185 },
+            { x: 1820, yOffset: 150, w: 165 }
+          ],
+          zones: [
+            { from: 0, to: 480, name: 'Trạm Dừng Thảo Nguyên (An Toàn)' },
+            { from: 480, to: 1180, name: 'Thảo Nguyên Gió · Sói Gió' },
+            { from: 1180, to: 1880, name: 'Sa Mạc Đỏ · Bọ Cạp Cát' },
+            { from: 1880, to: 2450, name: 'Cổ Địa Đỏ · Thiết Giáp Sa Mạc' }
+          ],
+          enemies: [
+            { kind: 'wolf', x: 640 },
+            { kind: 'wolf', x: 860 },
+            { kind: 'wolf', x: 1060 },
+            { kind: 'scorpion', x: 1320 },
+            { kind: 'scorpion', x: 1550 },
+            { kind: 'scorpion', x: 1770 },
+            { kind: 'desert_boss', x: 2170 }
+          ],
+          safeTo: 460
+        }
+      };
+
+      const QUEST_DEFS = [
+        {
+          id: 1, mapId: 'village',
+          title: 'Khởi Đầu Luyện Võ',
+          target: 5,
+          rewardPower: 120, rewardPot: 95, rewardGold: 40,
+          npcIntro: 'Chào người trẻ! Trước khi lên đường tìm 7 Đá Linh Khí thất lạc, ngươi cần làm quen nắm đấm. Hãy ra Bãi Tập phía Đông đánh hạ 5 Bù Nhìn Tập Sự rồi quay về báo ta.',
+          npcActive: 'Ngươi vẫn chưa xong à? Bãi Tập ngay bên phải làng thôi. Đánh hạ 5 Bù Nhìn Tập Sự nhé!',
+          npcReady: 'Tốt lắm! Đòn đánh bắt đầu có lực rồi đấy. Nhận lấy Sức mạnh & Tiềm năng này — bấm nút Nâng cấp (U) để cộng điểm vào HP, KI hoặc Sức đánh ngay!'
+        },
+        {
+          id: 2, mapId: 'village',
+          title: 'Manh Mối Đá Linh Khí',
+          target: 5,
+          rewardPower: 280, rewardPot: 175, rewardGold: 90,
+          npcIntro: 'Lũ Dã Thú Rừng Thấp ở Đồi Dã Thú đang giữ các mảnh bản đồ cổ. Hãy đi sâu hơn về phía Đông, hạ chúng và nhặt đủ 5 Mảnh Linh Khí mang về cho ta.',
+          npcActive: 'Hãy tiếp tục săn Dã Thú Rừng Thấp để gom đủ 5 Mảnh Linh Khí. Nếu thấy yếu máu thì bấm Tụ Khí (H) hoặc nâng cấp chỉ số!',
+          npcReady: 'Không ngờ ngươi gom đủ nhanh vậy! Bức vẽ ghép lại chỉ thẳng tới Bãi Đá Cổ tận cùng phía Đông. Chuẩn bị đối mặt với Thủ Lĩnh đi!'
+        },
+        {
+          id: 3, mapId: 'village',
+          title: 'Đột Phá Đồi Nhỏ',
+          target: 1, reqPower: 750,
+          rewardPower: 600, rewardPot: 350, rewardGold: 220, grantStone: 1,
+          npcIntro: 'Thủ Lĩnh Đồi Nhỏ đang giữ Đá Linh Khí #1. Ta khuyên ngươi hãy đạt tối thiểu 750 Sức mạnh rồi mới hạ nó. Khi thắng trận, quay về gặp ta nhận thưởng!',
+          npcActive: 'Cẩn thận đòn dậm đất của Thủ Lĩnh Đồi Nhỏ! Khi thấy vòng đỏ dưới chân, hãy nhảy lên để né.',
+          npcReady: 'Xuất sắc! Ngươi đã giành được Đá Linh Khí #1! Cổng Dịch Chuyển phía cuối Làng đã mở — hãy bước qua đó tới Thảo Nguyên Gió & Sa Mạc Đỏ gặp Mạo Hiểm Giả Ly!'
+        },
+        {
+          id: 4, mapId: 'desert',
+          title: 'Bão Cát Thảo Nguyên',
+          target: 5,
+          rewardPower: 480, rewardPot: 340, rewardGold: 180,
+          npcIntro: 'Chào chiến binh mới tới Thảo Nguyên Gió! Lũ Sói Gió đang quấy phá tuyến đường vào Sa Mạc Đỏ. Hãy hạ 5 con để mở đường đi sâu hơn nhé.',
+          npcActive: 'Sói Gió chạy rất nhanh ở ngay phía Đông trạm dừng. Đánh hạ đủ 5 con rồi quay về báo ta!',
+          npcReady: 'Tay nghề khá lắm! Bây giờ ngươi đủ sức tiến vào vùng cát nóng phía trước rồi.'
+        },
+        {
+          id: 5, mapId: 'desert',
+          title: 'Nọc Bọ Cạp Sa Mạc',
+          target: 5,
+          rewardPower: 780, rewardPot: 540, rewardGold: 260,
+          npcIntro: 'Để tiếp cận Cổ Địa Đỏ, ta cần 5 Nọc Bọ Cạp từ lũ Bọ Cạp Cát. Cẩn thận lớp giáp cứng và cú chích của chúng!',
+          npcActive: 'Tiếp tục săn Bọ Cạp Cát ở Sa Mạc Đỏ và nhặt đủ 5 Nọc Bọ Cạp nhé.',
+          npcReady: 'Tuyệt vời! Thiết Giáp Sa Mạc đang trấn giữ Cổ Địa Đỏ tận cùng phía Đông — hãy chuẩn bị thật kỹ trước khi giao chiến!'
+        },
+        {
+          id: 6, mapId: 'desert',
+          title: 'Vua Thiết Giáp',
+          target: 1, reqPower: 2200,
+          rewardPower: 1200, rewardPot: 850, rewardGold: 450, grantStone: 2,
+          npcIntro: 'Thiết Giáp Sa Mạc đang giữ Đá Linh Khí #2. Nên đạt khoảng 2.200 Sức mạnh rồi hãy đối đầu. Ngoài ra hãy để mắt tới thông báo — Ma Thú Cổ Đại có thể bất ngờ xuất hiện ở bất kỳ map nào!',
+          npcActive: 'Thiết Giáp Sa Mạc rất trâu và có cú dậm cát rộng. Nhảy lên né vòng đỏ và tận dụng chiêu riêng của tộc!',
+          npcReady: 'Không thể tin được! Ngươi đã đánh bại Thiết Giáp Sa Mạc và giành được Đá Linh Khí #2! Hãy tiếp tục săn Ma Thú Cổ Đại để tích lũy đá chờ ngày Đảo Cổ & Võ Đài mở cửa.'
+        }
+      ];
+
+      // Web Audio API Synthesizer
+      class SoundFX {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+        unlock() {
+          if (this.muted) return;
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+        tone(freq, dur, type = 'sine', vol = 0.08, slide = 0) {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), now + dur);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+        }
+        punch(crit = false) {
+          this.tone(crit ? 220 : 140, crit ? 0.14 : 0.09, crit ? 'sawtooth' : 'triangle', crit ? 0.12 : 0.09, -85);
+          if (crit) this.tone(520, 0.11, 'square', 0.05, 180);
+        }
+        skill(type) {
+          if (type === 'beam') this.tone(420, 0.25, 'sawtooth', 0.08, -160);
+          else if (type === 'mystic') {
+            this.tone(520, 0.22, 'sine', 0.08, 220);
+            setTimeout(() => this.tone(760, 0.2, 'triangle', 0.06, 120), 60);
+          } else {
+            this.tone(180, 0.28, 'sawtooth', 0.12, -110);
+            this.tone(90, 0.3, 'square', 0.06, -30);
+          }
+        }
+        jump() { this.tone(240, 0.12, 'triangle', 0.06, 200); }
+        pickup() { this.tone(660, 0.09, 'sine', 0.07, 260); }
+        upgrade() {
+          this.tone(440, 0.1, 'triangle', 0.08, 0);
+          setTimeout(() => this.tone(660, 0.15, 'triangle', 0.08, 80), 70);
+        }
+        quest() {
+          [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, 0.18, 'triangle', 0.08), i * 80));
+        }
+        bossSlam() { this.tone(110, 0.35, 'sawtooth', 0.13, -70); }
+      }
+      const sfx = new SoundFX();
+
+      // Canvas setup
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      let W = window.innerWidth;
+      let H = window.innerHeight;
+      let DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+      function resize() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(W * DPR);
+        canvas.height = Math.floor(H * DPR);
+        canvas.style.width = W + 'px';
+        canvas.style.height = H + 'px';
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      const groundY = () => Math.round(H * GROUND_Y_RATIO);
+
+      // Game State
+      let selectedRaceId = 'nhantam';
+      let mode = 'select'; // 'select' | 'play'
+      let cameraX = 0;
+      let shakeTime = 0;
+      let shakeMag = 0;
+      let hitStop = 0;
+      let lastZone = '';
+      let toastTimer = 0;
+      let gameTime = 0;
+      let rafId = null;
+      let lastTs = 0;
+      let modalOpen = false;
+      let showTouch = true;
+
+      const keys = { left: false, right: false, jump: false, atk: false, skill: false };
+      let prevJump = false;
+
+      let player = null;
+      let enemies = [];
+      let projectiles = [];
+      let particles = [];
+      let floats = [];
+      let drops = [];
+      let quest = null; // { index, status: 'available'|'active'|'ready'|'done', progress, artifactGot }
+      let currentMapId = 'village';
+      let roamingBoss = {
+        active: false,
+        mapId: 'village',
+        timer: 14, // spawns quickly on first play so user sees the mechanic
+        x: 1620
+      };
+      const curMap = () => MAPS[currentMapId];
+      const curNpc = () => curMap().npc;
+      const curPortal = () => curMap().portal;
+
+      function createFreshPlayer(raceId) {
+        const r = RACES[raceId];
+        return {
+          raceId,
+          x: 270,
+          y: groundY(),
+          vx: 0,
+          vy: 0,
+          w: 36,
+          h: 62,
+          dir: 1,
+          onGround: true,
+          jumpsLeft: 2,
+          hp: r.stats.maxHp,
+          maxHp: r.stats.maxHp,
+          ki: r.stats.maxKi,
+          maxKi: r.stats.maxKi,
+          atk: r.stats.atk,
+          crit: r.stats.crit,
+          speed: r.stats.speed,
+          kiRegen: r.stats.kiRegen,
+          hpRegen: r.stats.hpRegen,
+          power: 100,
+          potential: 25,
+          gold: 10,
+          stones: 0,
+          upg: { hp: 0, ki: 0, atk: 0, crit: 0 },
+          atkCd: 0,
+          atkAnim: 0,
+          skillCd: 0,
+          skillAnim: 0,
+          hurtTimer: 0,
+          healCd: 0,
+          walkAnim: 0
+        };
+      }
+
+      function createEnemies(mapId = currentMapId) {
+        const list = MAPS[mapId].enemies.map(sp => makeEnemy(sp.kind, sp.x, 0));
+        if (roamingBoss.active && roamingBoss.mapId === mapId) {
+          list.push(makeEnemy('ancient', roamingBoss.x, 0));
+        }
+        return list;
+      }
+
+      function makeEnemy(kind, x, yOff = 0) {
+        const gY = groundY() - yOff;
+        if (kind === 'dummy') {
+          return {
+            kind, name: 'Bù Nhìn Tập Sự', x, homeX: x, y: gY, w: 38, h: 64,
+            hp: 95, maxHp: 95, atk: 8, powerGain: 16, potGain: 14, goldGain: 6,
+            alive: true, respawn: 0, dir: -1, hitFlash: 0, hurtVx: 0, atkCd: 1.4, phase: Math.random() * 6
+          };
+        }
+        if (kind === 'beast') {
+          return {
+            kind, name: 'Dã Thú Rừng Thấp', x, homeX: x, y: gY, w: 48, h: 46,
+            hp: 220, maxHp: 220, atk: 18, powerGain: 36, potGain: 28, goldGain: 12,
+            alive: true, respawn: 0, dir: -1, hitFlash: 0, hurtVx: 0, atkCd: 1.2, phase: Math.random() * 6,
+            patrol: 95, speed: 102
+          };
+        }
+        if (kind === 'wolf') {
+          return {
+            kind, name: 'Sói Gió', x, homeX: x, y: gY, w: 54, h: 48,
+            hp: 460, maxHp: 460, atk: 28, powerGain: 85, potGain: 65, goldGain: 28,
+            alive: true, respawn: 0, dir: -1, hitFlash: 0, hurtVx: 0, atkCd: 1.05, phase: Math.random() * 6,
+            patrol: 125, speed: 145
+          };
+        }
+        if (kind === 'scorpion') {
+          return {
+            kind, name: 'Bọ Cạp Cát', x, homeX: x, y: gY, w: 58, h: 50,
+            hp: 720, maxHp: 720, atk: 38, powerGain: 135, potGain: 105, goldGain: 42,
+            alive: true, respawn: 0, dir: -1, hitFlash: 0, hurtVx: 0, atkCd: 1.15, phase: Math.random() * 6,
+            patrol: 100, speed: 112
+          };
+        }
+        if (kind === 'desert_boss') {
+          return {
+            kind, name: 'Thiết Giáp Sa Mạc', x, homeX: x, y: gY, w: 82, h: 92,
+            hp: 2400, maxHp: 2400, atk: 58, powerGain: 520, potGain: 400, goldGain: 240,
+            alive: true, respawn: 0, dir: -1, hitFlash: 0, hurtVx: 0, atkCd: 1.4, phase: 0,
+            patrol: 135, speed: 124, slamTimer: 3.4, slamming: 0, isBoss: true
+          };
+        }
+        if (kind === 'ancient') {
+          return {
+            kind, name: 'Ma Thú Cổ Đại', x, homeX: x, y: gY, w: 88, h: 102,
+            hp: 1850, maxHp: 1850, atk: 48, powerGain: 350, potGain: 280, goldGain: 160,
+            alive: true, respawn: 0, dir: -1, hitFlash: 0, hurtVx: 0, atkCd: 1.35, phase: 0,
+            patrol: 180, speed: 130, slamTimer: 3.2, slamming: 0, isBoss: true, noRespawn: true
+          };
+        }
+        return {
+          kind: 'boss', name: 'Thủ Lĩnh Đồi Nhỏ', x, homeX: x, y: gY, w: 72, h: 86,
+          hp: 960, maxHp: 960, atk: 36, powerGain: 180, potGain: 140, goldGain: 85,
+          alive: true, respawn: 0, dir: -1, hitFlash: 0, hurtVx: 0, atkCd: 1.5, phase: 0,
+          patrol: 130, speed: 118, slamTimer: 3.8, slamming: 0, isBoss: true
+        };
+      }
+
+      function spawnRoamingBoss() {
+        const pool = ['village', 'desert'];
+        const prev = roamingBoss.mapId;
+        const choices = pool.filter(m => m !== prev);
+        const nextMap = choices[Math.floor(Math.random() * choices.length)] || 'village';
+        roamingBoss.active = true;
+        roamingBoss.mapId = nextMap;
+        roamingBoss.x = nextMap === 'village' ? 1480 : 1420;
+        if (currentMapId === nextMap) {
+          enemies = enemies.filter(e => e.kind !== 'ancient');
+          enemies.push(makeEnemy('ancient', roamingBoss.x, 0));
+        }
+        showToast(`⚠️ Ma Thú Cổ Đại vừa xuất hiện tại ${MAPS[nextMap].name}!`, 4.0);
+        updateHUD();
+      }
+
+      function switchMap(toMap, spawnX) {
+        if (toMap === 'desert' && quest.index < 3 && quest.status !== 'done') {
+          showToast('Hãy hoàn thành nhiệm vụ Thủ Lĩnh Đồi Nhỏ để mở cổng sang Sa Mạc Đỏ!', 2.8);
+          return;
+        }
+        currentMapId = toMap;
+        player.x = spawnX;
+        player.y = groundY();
+        player.vy = 0;
+        projectiles = [];
+        particles = [];
+        drops = [];
+        enemies = createEnemies(toMap);
+        cameraX = Math.max(0, Math.min(WORLD_W - W, player.x - W * 0.42));
+        lastZone = '';
+        sfx.pickup();
+        showToast(`Đã đến ${MAPS[toMap].name}!`, 2.2);
+        updateHUD();
+        saveGame();
+      }
+
+      function saveGame() {
+        if (!player || !quest) return;
+        try {
+          const data = {
+            player: {
+              raceId: player.raceId,
+              maxHp: player.maxHp,
+              maxKi: player.maxKi,
+              atk: player.atk,
+              crit: player.crit,
+              power: player.power,
+              potential: player.potential,
+              gold: player.gold,
+              stones: player.stones,
+              upg: player.upg
+            },
+            mapId: currentMapId,
+            quest
+          };
+          localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+        } catch (e) {}
+      }
+
+      function loadGame() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return null;
+          return JSON.parse(raw);
+        } catch (e) { return null; }
+      }
+
+      function showToast(msg, dur = 2.2) {
+        const wrap = document.getElementById('toast');
+        wrap.firstElementChild.textContent = msg;
+        wrap.classList.remove('hidden');
+        toastTimer = dur;
+      }
+
+      function addFloat(x, y, text, color = '#fff', size = 15) {
+        floats.push({ x, y, vy: -68 - Math.random() * 25, text, color, size, life: 0.9, maxLife: 0.9 });
+      }
+
+      function spawnParticles(x, y, color, count = 10, speed = 150) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = speed * (0.35 + Math.random() * 0.85);
+          particles.push({
+            x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40,
+            r: 2.5 + Math.random() * 3.5, color, life: 0.35 + Math.random() * 0.28, maxLife: 0.63
+          });
+        }
+      }
+
+      function shake(mag, dur = 0.14) {
+        shakeMag = Math.max(shakeMag, mag);
+        shakeTime = Math.max(shakeTime, dur);
+      }
+
+      function upgradeCost(stat) {
+        const lv = player.upg[stat];
+        const base = stat === 'crit' ? 55 : 30;
+        return base + lv * 22;
+      }
+
+      function updateHUD() {
+        if (!player) return;
+        const r = RACES[player.raceId];
+        const av = document.getElementById('hud-avatar');
+        av.textContent = r.code;
+        av.className = `w-8 h-8 rounded-full flex items-center justify-center font-black text-xs border-2 border-amber-300 shrink-0 ${r.avatarBg}`;
+        document.getElementById('hud-race').textContent = r.name;
+        document.getElementById('hud-power').textContent = Math.floor(player.power).toLocaleString('vi-VN');
+        document.getElementById('hud-gold').textContent = Math.floor(player.gold).toLocaleString('vi-VN');
+        document.getElementById('hud-stones').textContent = player.stones || 0;
+        document.getElementById('hud-pot').textContent = Math.floor(player.potential).toLocaleString('vi-VN');
+
+        const hpPct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
+        const kiPct = Math.max(0, Math.min(100, (player.ki / player.maxKi) * 100));
+        document.getElementById('bar-hp').style.width = hpPct + '%';
+        document.getElementById('bar-ki').style.width = kiPct + '%';
+        document.getElementById('txt-hp').textContent = `${Math.ceil(player.hp)}/${player.maxHp}`;
+        document.getElementById('txt-ki').textContent = `${Math.ceil(player.ki)}/${player.maxKi}`;
+
+        document.getElementById('hint-skill-name').textContent = r.skill.name;
+        document.getElementById('t-skill').textContent = r.skill.short;
+
+        const canAfford = ['hp', 'ki', 'atk', 'crit'].some(s => (s !== 'crit' || player.crit < 60) && player.potential >= upgradeCost(s));
+        document.getElementById('dot-upgrade').classList.toggle('hidden', !canAfford);
+
+        // Quest tracker
+        const qDef = QUEST_DEFS[Math.min(quest.index, QUEST_DEFS.length - 1)];
+        const badge = quest.status === 'done' ? 'Xong' : `${Math.min(quest.index + 1, QUEST_DEFS.length)}/${QUEST_DEFS.length}`;
+        let qText = '';
+        if (quest.status === 'done') {
+          qText = 'Đã xong Chương 2! Săn Ma Thú Cổ Đại gom Đá Linh Khí.';
+        } else if (quest.status === 'available') {
+          const tNpc = MAPS[qDef.mapId].npc.name;
+          qText = currentMapId === qDef.mapId
+            ? `Gặp ${tNpc} (←) để nhận nhiệm vụ.`
+            : `Vào cổng sang ${MAPS[qDef.mapId].name} gặp ${tNpc}.`;
+        } else if (quest.status === 'ready') {
+          qText = `Quay về ${MAPS[qDef.mapId].npc.name} nhận thưởng!`;
+        } else {
+          if (qDef.id === 1) qText = `Đánh hạ Bù Nhìn: ${quest.progress}/${qDef.target}`;
+          else if (qDef.id === 2) qText = `Mảnh Linh Khí (Dã Thú): ${quest.progress}/${qDef.target}`;
+          else if (qDef.id === 3) qText = `Hạ Thủ Lĩnh Đồi Nhỏ (khuyên ${qDef.reqPower}+ SM): ${quest.progress}/1`;
+          else if (qDef.id === 4) qText = `Đánh hạ Sói Gió: ${quest.progress}/${qDef.target}`;
+          else if (qDef.id === 5) qText = `Nọc Bọ Cạp (Sa Mạc Đỏ): ${quest.progress}/${qDef.target}`;
+          else qText = `Hạ Thiết Giáp Sa Mạc (khuyên ${qDef.reqPower}+ SM): ${quest.progress}/1`;
+        }
+        document.getElementById('quest-badge').textContent = badge;
+        document.getElementById('quest-title').textContent = quest.status === 'done' ? 'Kẻ Săn Linh Khí' : qDef.title;
+        document.getElementById('quest-progress').textContent = qText;
+        document.getElementById('quest-mobile-text').textContent = '📜 ' + qText;
+        document.getElementById('quest-mobile-badge').textContent = badge;
+
+        const pill = document.getElementById('boss-alert-pill');
+        if (roamingBoss.active) {
+          pill.textContent = `👹 Ma Thú Cổ Đại đang ở: ${MAPS[roamingBoss.mapId].name}`;
+          pill.classList.remove('hidden');
+        } else {
+          pill.classList.add('hidden');
+        }
+      }
+
+      function renderRaceCards() {
+        const grid = document.getElementById('race-grid');
+        grid.innerHTML = '';
+        Object.values(RACES).forEach(r => {
+          const isSel = r.id === selectedRaceId;
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = `race-card text-left rounded-2xl p-4 border cursor-pointer flex flex-col justify-between ${
+            isSel ? 'selected bg-slate-800/95 border-amber-400' : 'bg-slate-900/75 border-white/10 hover:border-white/25'
+          }`;
+          card.innerHTML = `
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2.5">
+                <div class="w-11 h-11 rounded-2xl flex items-center justify-center font-black text-base ${r.avatarBg} shadow-md">${r.code}</div>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${r.badgeClass}">${r.tagline}</span>
+              </div>
+              <div class="text-base font-black text-white">${r.name}</div>
+              <p class="text-[11px] sm:text-xs text-slate-300 leading-relaxed mt-1">${r.desc}</p>
+            </div>
+            <div class="mt-3.5 space-y-1.5 pt-3 border-t border-white/10">
+              <div class="flex items-center gap-2 text-[10px]">
+                <span class="w-8 font-bold text-rose-300">HP</span>
+                <div class="stat-bar flex-1"><div class="stat-fill bg-rose-500" style="width:${r.bars.hp}%"></div></div>
+                <span class="w-7 text-right text-slate-200 font-bold">${r.stats.maxHp}</span>
+              </div>
+              <div class="flex items-center gap-2 text-[10px]">
+                <span class="w-8 font-bold text-sky-300">KI</span>
+                <div class="stat-bar flex-1"><div class="stat-fill bg-sky-400" style="width:${r.bars.ki}%"></div></div>
+                <span class="w-7 text-right text-slate-200 font-bold">${r.stats.maxKi}</span>
+              </div>
+              <div class="flex items-center gap-2 text-[10px]">
+                <span class="w-8 font-bold text-amber-300">CÔNG</span>
+                <div class="stat-bar flex-1"><div class="stat-fill bg-amber-400" style="width:${r.bars.atk}%"></div></div>
+                <span class="w-7 text-right text-slate-200 font-bold">${r.stats.atk}</span>
+              </div>
+              <div class="pt-1.5 text-[11px] text-slate-200">
+                Chiêu riêng: <span class="font-extrabold text-amber-300">${r.skill.name}</span>
+              </div>
+            </div>
+          `;
+          card.addEventListener('click', () => {
+            sfx.unlock();
+            sfx.pickup();
+            selectedRaceId = r.id;
+            renderRaceCards();
+          });
+          grid.appendChild(card);
+        });
+      }
+
+      function startGame(fromSave = null) {
+        sfx.unlock();
+        if (fromSave) {
+          player = createFreshPlayer(fromSave.player.raceId);
+          player.maxHp = fromSave.player.maxHp;
+          player.hp = player.maxHp;
+          player.maxKi = fromSave.player.maxKi;
+          player.ki = player.maxKi;
+          player.atk = fromSave.player.atk;
+          player.crit = fromSave.player.crit;
+          player.power = fromSave.player.power;
+          player.potential = fromSave.player.potential;
+          player.gold = fromSave.player.gold;
+          player.stones = fromSave.player.stones || 0;
+          player.upg = fromSave.player.upg || { hp: 0, ki: 0, atk: 0, crit: 0 };
+          currentMapId = (fromSave.mapId && MAPS[fromSave.mapId]) ? fromSave.mapId : 'village';
+          quest = fromSave.quest || { index: 0, status: 'available', progress: 0, artifactGot: false };
+        } else {
+          player = createFreshPlayer(selectedRaceId);
+          currentMapId = 'village';
+          quest = { index: 0, status: 'available', progress: 0, artifactGot: false };
+        }
+        roamingBoss = { active: false, mapId: 'village', timer: 14, x: 1480 };
+        enemies = createEnemies(currentMapId);
+        projectiles = [];
+        particles = [];
+        floats = [];
+        drops = [];
+        cameraX = 0;
+        mode = 'play';
+        modalOpen = false;
+
+        document.getElementById('select-screen').classList.add('hidden');
+        document.getElementById('hud').classList.remove('hidden');
+        document.getElementById('quest-mobile').classList.remove('hidden');
+        document.getElementById('touch-controls').classList.toggle('hidden', !showTouch);
+        updateHUD();
+        saveGame();
+        showToast('Chào mừng tới Làng Khởi Nguyên! Gặp Trưởng Làng An nhận nhiệm vụ.', 2.8);
+      }
+
+      // Upgrade modal
+      function openUpgrade() {
+        if (!player) return;
+        sfx.unlock();
+        modalOpen = true;
+        renderUpgradeList();
+        document.getElementById('upgrade-modal').classList.remove('hidden');
+      }
+      function closeUpgrade() {
+        document.getElementById('upgrade-modal').classList.add('hidden');
+        modalOpen = false;
+      }
+      function renderUpgradeList() {
+        document.getElementById('up-pot').textContent = Math.floor(player.potential).toLocaleString('vi-VN');
+        document.getElementById('up-skill').textContent = RACES[player.raceId].skill.name;
+        document.getElementById('up-power').textContent = Math.floor(player.power).toLocaleString('vi-VN');
+
+        const items = [
+          { key: 'hp', label: 'HP tối đa', cur: player.maxHp, delta: '+20', icon: '❤️', capped: false },
+          { key: 'ki', label: 'KI tối đa', cur: player.maxKi, delta: '+20', icon: '💧', capped: false },
+          { key: 'atk', label: 'Sức đánh', cur: player.atk, delta: '+3', icon: '⚔️', capped: false },
+          { key: 'crit', label: 'Chí mạng (%)', cur: player.crit + '%', delta: '+2%', icon: '💥', capped: player.crit >= 60 }
+        ];
+        const list = document.getElementById('upgrade-list');
+        list.innerHTML = '';
+        items.forEach(it => {
+          const cost = upgradeCost(it.key);
+          const ok = !it.capped && player.potential >= cost;
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 rounded-2xl bg-slate-900/75 border border-white/10 p-3';
+          row.innerHTML = `
+            <div>
+              <div class="text-xs sm:text-sm font-bold text-white">${it.icon} ${it.label}</div>
+              <div class="text-[11px] text-slate-300">Hiện tại: <strong class="text-amber-200">${it.cur}</strong> ${it.capped ? '(Tối đa)' : `→ <span class="text-emerald-300 font-bold">${it.delta}</span>`}</div>
+            </div>
+            <button type="button" ${ok ? '' : 'disabled'} class="px-3 py-2 rounded-xl text-[11px] font-black transition ${
+              ok ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer' : 'bg-slate-700/70 text-slate-400 cursor-not-allowed'
+            }">${it.capped ? 'MAX' : `-${cost} TN`}</button>
+          `;
+          row.querySelector('button').addEventListener('click', () => {
+            if (!ok) return;
+            player.potential -= cost;
+            player.upg[it.key] += 1;
+            if (it.key === 'hp') { player.maxHp += 20; player.hp = Math.min(player.maxHp, player.hp + 20); }
+            if (it.key === 'ki') { player.maxKi += 20; player.ki = Math.min(player.maxKi, player.ki + 20); }
+            if (it.key === 'atk') { player.atk += 3; }
+            if (it.key === 'crit') { player.crit = Math.min(60, player.crit + 2); }
+            player.power += 12;
+            sfx.upgrade();
+            spawnParticles(player.x, player.y - 34, '#34d399', 14, 150);
+            addFloat(player.x, player.y - 72, `+${it.delta} ${it.label}`, '#6ee7b7', 14);
+            updateHUD();
+            renderUpgradeList();
+            saveGame();
+          });
+          list.appendChild(row);
+        });
+      }
+
+      // NPC & Portal Modal
+      function isNearNpc() {
+        return player && Math.abs(player.x - curNpc().x) < 95;
+      }
+      function isNearPortal() {
+        return player && Math.abs(player.x - curPortal().x) < 88;
+      }
+      function interactWorld() {
+        if (isNearPortal()) {
+          const p = curPortal();
+          switchMap(p.toMap, p.spawnX);
+          return;
+        }
+        if (isNearNpc()) openNpc();
+      }
+      function openNpc() {
+        if (!player) return;
+        sfx.unlock();
+        modalOpen = true;
+        const n = curNpc();
+        document.getElementById('npc-icon').textContent = n.icon;
+        document.getElementById('npc-title').textContent = n.name;
+        const textEl = document.getElementById('npc-text');
+        const rewEl = document.getElementById('npc-reward');
+        const actBtn = document.getElementById('btn-npc-action');
+
+        if (quest.status === 'done') {
+          textEl.textContent = 'Ngươi đã hoàn thành cả Chương 1 và Chương 2! Hãy tiếp tục săn Ma Thú Cổ Đại khi nó xuất hiện ngẫu nhiên giữa các vùng đất để tích lũy thêm Đá Linh Khí.';
+          rewEl.classList.add('hidden');
+          actBtn.classList.add('hidden');
+        } else {
+          const q = QUEST_DEFS[quest.index];
+          if (q.mapId !== currentMapId) {
+            textEl.textContent = quest.index >= 3
+              ? 'Cổng sang Thảo Nguyên Gió & Sa Mạc Đỏ nằm tận cùng phía Đông Làng! Hãy bước qua gặp Mạo Hiểm Giả Ly.'
+              : 'Ngươi hãy quay về Làng Khởi Nguyên gặp Trưởng Làng An để tiếp tục nhiệm vụ hiện tại.';
+            rewEl.classList.add('hidden');
+            actBtn.classList.add('hidden');
+          } else {
+            actBtn.classList.remove('hidden');
+            if (quest.status === 'available') {
+              textEl.textContent = q.npcIntro;
+              rewEl.textContent = `Phần thưởng: +${q.rewardPower} SM · +${q.rewardPot} TN · +${q.rewardGold} Vàng${q.grantStone ? ` · Đá Linh Khí #${q.grantStone}` : ''}`;
+              rewEl.classList.remove('hidden');
+              actBtn.textContent = 'Nhận nhiệm vụ';
+            } else if (quest.status === 'active') {
+              textEl.textContent = q.npcActive;
+              rewEl.classList.add('hidden');
+              actBtn.classList.add('hidden');
+            } else if (quest.status === 'ready') {
+              textEl.textContent = q.npcReady;
+              rewEl.textContent = `Nhận ngay: +${q.rewardPower} SM · +${q.rewardPot} TN · +${q.rewardGold} Vàng${q.grantStone ? ` · Đá Linh Khí #${q.grantStone}` : ''}`;
+              rewEl.classList.remove('hidden');
+              actBtn.textContent = 'Nhận thưởng';
+            }
+          }
+        }
+        document.getElementById('npc-modal').classList.remove('hidden');
+      }
+      function closeNpc() {
+        document.getElementById('npc-modal').classList.add('hidden');
+        modalOpen = false;
+      }
+      function handleNpcAction() {
+        const q = QUEST_DEFS[quest.index];
+        if (quest.status === 'available') {
+          quest.status = 'active';
+          quest.progress = 0;
+          sfx.pickup();
+          showToast(`Đã nhận nhiệm vụ: ${q.title}`);
+          closeNpc();
+        } else if (quest.status === 'ready') {
+          player.power += q.rewardPower;
+          player.potential += q.rewardPot;
+          player.gold += q.rewardGold;
+          if (q.grantStone) player.stones = Math.min(7, Math.max(player.stones || 0, q.grantStone));
+          player.hp = player.maxHp;
+          player.ki = player.maxKi;
+          sfx.quest();
+          spawnParticles(player.x, player.y - 36, '#fbbf24', 26, 220);
+          addFloat(player.x, player.y - 82, `+${q.rewardPower} SM · +${q.rewardPot} TN`, '#fde047', 16);
+
+          if (q.id === 3) {
+            quest.index += 1;
+            quest.status = 'available';
+            quest.progress = 0;
+            closeNpc();
+            document.getElementById('victory-kicker').textContent = 'Hoàn Thành Chương 1';
+            document.getElementById('victory-title').textContent = 'Đá Linh Khí #1!';
+            document.getElementById('victory-summary').textContent =
+              `Bạn đã mở khóa Cổng Dịch Chuyển phía cuối Làng sang Thảo Nguyên Gió & Sa Mạc Đỏ! Đừng quên canh thông báo săn Ma Thú Cổ Đại.`;
+            document.getElementById('victory-modal').classList.remove('hidden');
+            modalOpen = true;
+          } else if (quest.index < QUEST_DEFS.length - 1) {
+            quest.index += 1;
+            quest.status = 'available';
+            quest.progress = 0;
+            showToast(`Hoàn thành "${q.title}"! Nhận nhiệm vụ mới.`, 2.8);
+            closeNpc();
+          } else {
+            quest.status = 'done';
+            quest.artifactGot = true;
+            closeNpc();
+            document.getElementById('victory-kicker').textContent = 'Hoàn Thành Chương 2';
+            document.getElementById('victory-title').textContent = 'Đá Linh Khí #2!';
+            document.getElementById('victory-summary').textContent =
+              `Với ${RACES[player.raceId].name}, bạn đã đạt ${Math.floor(player.power).toLocaleString('vi-VN')} Sức mạnh và hạ Thiết Giáp Sa Mạc. Bạn có thể ở lại cày tiếp & săn Ma Thú Cổ Đại!`;
+            document.getElementById('victory-modal').classList.remove('hidden');
+            modalOpen = true;
+          }
+        }
+        updateHUD();
+        saveGame();
+      }
+
+      // Combat Actions
+      function damageEnemy(e, rawDmg, knockDir = 1, isSkill = false) {
+        if (!e.alive) return;
+        const isCrit = Math.random() * 100 < player.crit;
+        const dmg = Math.max(1, Math.round(rawDmg * (0.92 + Math.random() * 0.16) * (isCrit ? 1.8 : 1)));
+        e.hp -= dmg;
+        e.hitFlash = 0.14;
+        e.hurtVx = knockDir * (e.isBoss ? 85 : 185);
+
+        player.power += Math.max(1, Math.floor(e.powerGain * 0.05));
+        player.potential += Math.max(1, Math.floor(e.potGain * 0.05));
+
+        sfx.punch(isCrit || isSkill);
+        addFloat(
+          e.x + (Math.random() * 24 - 12),
+          e.y - e.h - 6,
+          isCrit ? `${dmg}!` : `${dmg}`,
+          isCrit ? '#fb923c' : (isSkill ? '#38bdf8' : '#f8fafc'),
+          isCrit ? 20 : 15
+        );
+        spawnParticles(e.x, e.y - e.h * 0.55, isCrit ? '#fbbf24' : RACES[player.raceId].accent, isCrit ? 12 : 7, 155);
+        if (isCrit || isSkill) {
+          hitStop = 0.028;
+          shake(isCrit ? 5 : 3.5, 0.1);
+        }
+
+        if (e.hp <= 0) {
+          e.alive = false;
+          e.respawn = e.noRespawn ? 9999 : (e.isBoss ? 12 : 4.2);
+          player.power += e.powerGain;
+          player.potential += e.potGain;
+          player.gold += e.goldGain;
+          spawnParticles(e.x, e.y - e.h * 0.5, e.kind === 'ancient' ? '#c084fc' : '#fde047', 22, 240);
+          addFloat(e.x, e.y - e.h - 24, `+${e.powerGain} SM / +${e.potGain} TN`, '#fde047', 13);
+
+          // Roaming boss loot & move to next random map
+          if (e.kind === 'ancient') {
+            roamingBoss.active = false;
+            roamingBoss.timer = 26;
+            sfx.quest();
+            drops.push({ x: e.x, y: e.y - 30, vy: -300, type: 'ancient_loot', life: 25 });
+            showToast('🔥 Đã hạ Ma Thú Cổ Đại! Nó sẽ sớm xuất hiện lại ở map khác.', 3.6);
+          }
+
+          // Chance to drop HP/KI orb
+          if (Math.random() < 0.38 || e.isBoss) {
+            drops.push({ x: e.x - 10, y: e.y - 26, vy: -240, type: 'heal', life: 12 });
+          }
+          // Quest progression
+          if (quest.status === 'active') {
+            const qDef = QUEST_DEFS[quest.index];
+            if (qDef.id === 1 && e.kind === 'dummy') {
+              quest.progress = Math.min(qDef.target, quest.progress + 1);
+              if (quest.progress >= qDef.target) {
+                quest.status = 'ready';
+                showToast('Đã đủ 5 Bù Nhìn! Quay về Trưởng Làng An nhận thưởng.');
+              }
+            } else if (qDef.id === 2 && e.kind === 'beast') {
+              drops.push({ x: e.x + 12, y: e.y - 28, vy: -280, type: 'shard', life: 18 });
+            } else if (qDef.id === 3 && e.kind === 'boss') {
+              quest.progress = 1;
+              quest.status = 'ready';
+              sfx.quest();
+              showToast('Hạ gục Thủ Lĩnh Đồi Nhỏ! Quay về gặp Trưởng Làng An!', 3.2);
+            } else if (qDef.id === 4 && e.kind === 'wolf') {
+              quest.progress = Math.min(qDef.target, quest.progress + 1);
+              if (quest.progress >= qDef.target) {
+                quest.status = 'ready';
+                showToast('Đã hạ đủ 5 Sói Gió! Về gặp Mạo Hiểm Giả Ly nhận thưởng.');
+              }
+            } else if (qDef.id === 5 && e.kind === 'scorpion') {
+              drops.push({ x: e.x + 12, y: e.y - 28, vy: -280, type: 'shard', life: 18 });
+            } else if (qDef.id === 6 && e.kind === 'desert_boss') {
+              quest.progress = 1;
+              quest.status = 'ready';
+              sfx.quest();
+              showToast('Hạ gục Thiết Giáp Sa Mạc! Quay về gặp Mạo Hiểm Giả Ly!', 3.2);
+            }
+          }
+          saveGame();
+        }
+        updateHUD();
+      }
+
+      function performAttack() {
+        if (!player || player.atkCd > 0 || modalOpen) return;
+        sfx.unlock();
+        player.atkCd = 0.28;
+        player.atkAnim = 0.16;
+        let hitAny = false;
+        enemies.forEach(e => {
+          if (!e.alive) return;
+          const dx = e.x - player.x;
+          const dy = Math.abs(e.y - player.y);
+          if (Math.sign(dx || player.dir) === player.dir && Math.abs(dx) < 82 + e.w * 0.45 && dy < 72) {
+            damageEnemy(e, player.atk, player.dir, false);
+            hitAny = true;
+          }
+        });
+        if (!hitAny) sfx.tone(190, 0.06, 'sine', 0.04, -70);
+      }
+
+      function performSkill() {
+        if (!player || player.skillCd > 0 || modalOpen) return;
+        sfx.unlock();
+        const r = RACES[player.raceId];
+        if (player.ki < r.skill.kiCost) {
+          addFloat(player.x, player.y - 76, 'Thiếu KI!', '#38bdf8', 13);
+          return;
+        }
+        player.ki -= r.skill.kiCost;
+        player.skillCd = r.skill.cd;
+        player.skillAnim = 0.26;
+        sfx.skill(r.skill.type);
+
+        if (r.skill.type === 'beam') {
+          projectiles.push({
+            x: player.x + player.dir * 26, y: player.y - 34,
+            vx: player.dir * 540, dmg: player.atk * r.skill.mult,
+            color: r.accent, r: 13, life: 1.0, dir: player.dir, piercing: false
+          });
+        } else if (r.skill.type === 'mystic') {
+          const heal = Math.round(player.maxHp * r.skill.healPct);
+          player.hp = Math.min(player.maxHp, player.hp + heal);
+          addFloat(player.x, player.y - 74, `+${heal} HP`, '#4ade80', 15);
+          spawnParticles(player.x, player.y - 32, '#4ade80', 14, 130);
+          projectiles.push({
+            x: player.x + player.dir * 22, y: player.y - 34,
+            vx: player.dir * 420, dmg: player.atk * r.skill.mult,
+            color: '#6ee7b7', r: 15, life: 0.75, dir: player.dir, piercing: true
+          });
+        } else {
+          // Nova burst + dash
+          player.x = Math.min(WORLD_W - 40, Math.max(40, player.x + player.dir * 42));
+          spawnParticles(player.x + player.dir * 24, player.y - 32, '#fbbf24', 22, 220);
+          shake(6, 0.16);
+          enemies.forEach(e => {
+            if (!e.alive) return;
+            const dist = Math.hypot(e.x - (player.x + player.dir * 18), (e.y - e.h * 0.4) - (player.y - 30));
+            if (dist < 135) damageEnemy(e, player.atk * r.skill.mult, Math.sign(e.x - player.x) || player.dir, true);
+          });
+        }
+        updateHUD();
+      }
+
+      function performHeal() {
+        if (!player || player.healCd > 0 || modalOpen) return;
+        sfx.unlock();
+        player.healCd = 5.0;
+        const hpAdd = Math.round(player.maxHp * 0.35);
+        const kiAdd = Math.round(player.maxKi * 0.45);
+        player.hp = Math.min(player.maxHp, player.hp + hpAdd);
+        player.ki = Math.min(player.maxKi, player.ki + kiAdd);
+        sfx.skill('mystic');
+        spawnParticles(player.x, player.y - 32, '#38bdf8', 16, 120);
+        addFloat(player.x, player.y - 78, `Tụ khí +${hpAdd}HP`, '#6ee7b7', 13);
+        updateHUD();
+      }
+
+      // Main update
+      function update(dt) {
+        gameTime += dt;
+        if (toastTimer > 0) {
+          toastTimer -= dt;
+          if (toastTimer <= 0) document.getElementById('toast').classList.add('hidden');
+        }
+        if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+        if (mode !== 'play' || !player) {
+          cameraX = 120 + Math.sin(gameTime * 0.22) * 80;
+          return;
+        }
+        if (hitStop > 0) { hitStop -= dt; return; }
+        if (modalOpen) return;
+
+        // Player cooldowns & regen
+        player.atkCd = Math.max(0, player.atkCd - dt);
+        player.atkAnim = Math.max(0, player.atkAnim - dt);
+        player.skillCd = Math.max(0, player.skillCd - dt);
+        player.skillAnim = Math.max(0, player.skillAnim - dt);
+        player.hurtTimer = Math.max(0, player.hurtTimer - dt);
+        player.healCd = Math.max(0, player.healCd - dt);
+
+        player.ki = Math.min(player.maxKi, player.ki + player.kiRegen * dt);
+        if (player.x < curMap().safeTo) {
+          player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.08 * dt);
+        } else {
+          player.hp = Math.min(player.maxHp, player.hp + player.hpRegen * dt);
+        }
+
+        // Roaming boss timer
+        if (!roamingBoss.active) {
+          roamingBoss.timer -= dt;
+          if (roamingBoss.timer <= 0) spawnRoamingBoss();
+        }
+
+        // Movement
+        let move = 0;
+        if (keys.left) move -= 1;
+        if (keys.right) move += 1;
+        player.vx = move * player.speed;
+        if (move !== 0) {
+          player.dir = move;
+          if (player.onGround) player.walkAnim += dt * 11;
+        } else {
+          player.walkAnim = 0;
+        }
+
+        if (keys.jump && !prevJump && player.jumpsLeft > 0) {
+          player.vy = -590;
+          player.onGround = false;
+          player.jumpsLeft -= 1;
+          sfx.jump();
+          spawnParticles(player.x, player.y, 'rgba(255,255,255,0.65)', 5, 80);
+        }
+        prevJump = keys.jump;
+
+        if (keys.atk) performAttack();
+        if (keys.skill) performSkill();
+
+        const prevY = player.y;
+        player.x = Math.min(WORLD_W - 40, Math.max(36, player.x + player.vx * dt));
+        player.vy += GRAVITY * dt;
+        player.y += player.vy * dt;
+        player.onGround = false;
+
+        // Platform collisions (one-way from above)
+        const gY = groundY();
+        for (const p of curMap().platforms) {
+          const py = gY - p.yOffset;
+          if (player.vy >= 0 && player.x > p.x && player.x < p.x + p.w && prevY <= py + 8 && player.y >= py) {
+            player.y = py;
+            player.vy = 0;
+            player.onGround = true;
+            player.jumpsLeft = 2;
+          }
+        }
+        if (player.y >= gY) {
+          player.y = gY;
+          player.vy = 0;
+          player.onGround = true;
+          player.jumpsLeft = 2;
+        }
+
+        // Zone banner check
+        const z = curMap().zones.find(z => player.x >= z.from && player.x <= z.to);
+        if (z && z.name !== lastZone) {
+          lastZone = z.name;
+          const zb = document.getElementById('zone-banner');
+          zb.firstElementChild.textContent = z.name;
+          zb.classList.remove('hidden');
+        }
+
+        // Show interact button when near NPC or Portal
+        const nearP = isNearPortal();
+        const nearN = isNearNpc();
+        const tNpc = document.getElementById('t-npc');
+        tNpc.textContent = nearP ? 'Cổng' : 'NPC';
+        tNpc.classList.toggle('hidden', !(nearP || nearN));
+
+        // Camera smooth follow
+        const targetCam = Math.max(0, Math.min(WORLD_W - W, player.x - W * 0.42));
+        cameraX += (targetCam - cameraX) * Math.min(1, dt * 7);
+
+        // Enemies AI
+        enemies.forEach(e => {
+          e.y = gY;
+          if (!e.alive) {
+            if (e.noRespawn) return;
+            e.respawn -= dt;
+            if (e.respawn <= 0) {
+              e.hp = e.maxHp;
+              e.x = e.homeX;
+              e.alive = true;
+              spawnParticles(e.x, e.y - e.h * 0.5, '#cbd5e1', 8, 90);
+            }
+            return;
+          }
+          e.hitFlash = Math.max(0, e.hitFlash - dt);
+          e.atkCd = Math.max(0, e.atkCd - dt);
+          e.phase += dt * 3;
+          e.x += e.hurtVx * dt;
+          e.hurtVx *= Math.pow(0.01, dt);
+          e.x = Math.min(WORLD_W - 60, Math.max(curMap().safeTo + 30, e.x));
+
+          if (e.kind !== 'dummy') {
+            const dx = player.x - e.x;
+            const dist = Math.abs(dx);
+
+            if (e.isBoss && e.slamming > 0) {
+              e.slamming -= dt;
+              if (e.slamming <= 0) {
+                sfx.bossSlam();
+                shake(9, 0.25);
+                spawnParticles(e.x, gY - 8, e.kind === 'ancient' ? '#c084fc' : '#ef4444', 24, 240);
+                if (Math.abs(player.x - e.x) < 175 && player.y > gY - 60 && player.hurtTimer <= 0) {
+                  damagePlayer(e.atk * 1.4, Math.sign(player.x - e.x) || -1);
+                }
+              }
+              return;
+            }
+
+            if (dist < (e.isBoss ? 380 : 250) && player.x > curMap().safeTo) {
+              e.dir = Math.sign(dx) || -1;
+              if (dist > (e.isBoss ? 70 : 48)) {
+                e.x += e.dir * e.speed * dt;
+              }
+              if (e.isBoss) {
+                e.slamTimer -= dt;
+                if (e.slamTimer <= 0 && dist < 175) {
+                  e.slamTimer = e.kind === 'ancient' ? 3.8 : 4.4;
+                  e.slamming = 0.85;
+                  addFloat(e.x, e.y - e.h - 20, 'CẢNH BÁO! NHẢY!', '#f87171', 14);
+                  return;
+                }
+              }
+              if (dist < (e.isBoss ? 78 : 56) && Math.abs(player.y - e.y) < 55 && e.atkCd <= 0) {
+                e.atkCd = e.isBoss ? 1.4 : 1.25;
+                damagePlayer(e.atk, e.dir);
+              }
+            } else {
+              if (Math.abs(e.x - e.homeX) > e.patrol) e.dir = Math.sign(e.homeX - e.x);
+              e.x += e.dir * e.speed * 0.45 * dt;
+            }
+          }
+        });
+
+        // Projectiles
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const p = projectiles[i];
+          p.x += p.vx * dt;
+          p.life -= dt;
+          let remove = p.life <= 0 || p.x < 0 || p.x > WORLD_W;
+          for (const e of enemies) {
+            if (!e.alive) continue;
+            if (Math.abs(p.x - e.x) < e.w * 0.55 + p.r && Math.abs(p.y - (e.y - e.h * 0.5)) < e.h * 0.6 + p.r) {
+              damageEnemy(e, p.dmg, p.dir, true);
+              if (!p.piercing) { remove = true; break; }
+            }
+          }
+          if (remove) projectiles.splice(i, 1);
+        }
+
+        // Drops
+        for (let i = drops.length - 1; i >= 0; i--) {
+          const d = drops[i];
+          d.life -= dt;
+          d.vy += 900 * dt;
+          d.y += d.vy * dt;
+          if (d.y > gY - 14) { d.y = gY - 14; d.vy = -d.vy * 0.35; }
+          const dist = Math.hypot(player.x - d.x, (player.y - 26) - d.y);
+          if (dist < 110) {
+            d.x += (player.x - d.x) * Math.min(1, dt * 8);
+            d.y += ((player.y - 26) - d.y) * Math.min(1, dt * 8);
+          }
+          if (dist < 32) {
+            sfx.pickup();
+            if (d.type === 'heal') {
+              const hpA = Math.round(player.maxHp * 0.16);
+              const kiA = Math.round(player.maxKi * 0.22);
+              player.hp = Math.min(player.maxHp, player.hp + hpA);
+              player.ki = Math.min(player.maxKi, player.ki + kiA);
+              addFloat(player.x, player.y - 68, `+${hpA}HP +${kiA}KI`, '#4ade80', 12);
+            } else if (d.type === 'shard' && quest.status === 'active') {
+              const qDef = QUEST_DEFS[quest.index];
+              if (qDef.id === 2 || qDef.id === 5) {
+                quest.progress = Math.min(qDef.target, quest.progress + 1);
+                const lbl = qDef.id === 2 ? 'Mảnh Linh Khí' : 'Nọc Bọ Cạp';
+                addFloat(player.x, player.y - 72, `${lbl} ${quest.progress}/5`, '#fde047', 14);
+                if (quest.progress >= qDef.target) {
+                  quest.status = 'ready';
+                  showToast(`Đã đủ 5 ${lbl}! Về gặp ${MAPS[qDef.mapId].npc.name}.`);
+                }
+                saveGame();
+              }
+            } else if (d.type === 'ancient_loot') {
+              player.gold += 120;
+              player.potential += 120;
+              if (player.stones < 7) {
+                player.stones += 1;
+                addFloat(player.x, player.y - 84, `💎 +1 Đá Linh Khí (${player.stones}/7)`, '#c084fc', 16);
+                showToast(`Nhặt được Đá Linh Khí từ Ma Thú Cổ Đại! (${player.stones}/7)`, 3.2);
+              } else {
+                addFloat(player.x, player.y - 84, `+120 Vàng · +120 TN`, '#c084fc', 15);
+              }
+              saveGame();
+            }
+            drops.splice(i, 1);
+            updateHUD();
+            continue;
+          }
+          if (d.life <= 0) drops.splice(i, 1);
+        }
+
+        // Particles & floats
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 420 * dt; pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = floats.length - 1; i >= 0; i--) {
+          const f = floats[i];
+          f.y += f.vy * dt; f.vy *= 0.94; f.life -= dt;
+          if (f.life <= 0) floats.splice(i, 1);
+        }
+
+        // Smooth HUD refresh
+        updateHUD();
+      }
+
+      function damagePlayer(raw, pushDir) {
+        if (!player || player.hurtTimer > 0) return;
+        const dmg = Math.max(1, Math.round(raw * (0.9 + Math.random() * 0.2)));
+        player.hp = Math.max(0, player.hp - dmg);
+        player.hurtTimer = 0.55;
+        player.x = Math.min(WORLD_W - 40, Math.max(36, player.x + pushDir * 24));
+        shake(4, 0.12);
+        sfx.tone(110, 0.15, 'square', 0.08, -50);
+        addFloat(player.x, player.y - 68, `-${dmg}`, '#fb7185', 16);
+        if (player.hp <= 0) {
+          player.hp = Math.round(player.maxHp * 0.65);
+          player.ki = player.maxKi;
+          player.x = 240;
+          player.y = groundY();
+          showToast('Bạn bị hạ! Được đưa về Làng Khởi Nguyên hồi sức.', 2.6);
+        }
+      }
+
+      // Drawing helpers
+      function drawBackground() {
+        const gY = groundY();
+        // Sky gradient per map
+        const sky = ctx.createLinearGradient(0, 0, 0, gY);
+        if (currentMapId === 'desert') {
+          sky.addColorStop(0, '#b45309');
+          sky.addColorStop(0.45, '#f59e0b');
+          sky.addColorStop(1, '#fef3c7');
+        } else {
+          sky.addColorStop(0, '#0ea5e9');
+          sky.addColorStop(0.55, '#7dd3fc');
+          sky.addColorStop(1, '#fef3c7');
+        }
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        // Sun
+        const sunX = W * 0.78 - cameraX * 0.04;
+        const sunY = H * 0.2;
+        const sunGlow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 110);
+        sunGlow.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+        sunGlow.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        ctx.fillStyle = sunGlow;
+        ctx.beginPath(); ctx.arc(sunX, sunY, 110, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fef9c3';
+        ctx.beginPath(); ctx.arc(sunX, sunY, 34, 0, Math.PI * 2); ctx.fill();
+
+        // Clouds
+        ctx.fillStyle = 'rgba(255,255,255,0.72)';
+        for (let i = 0; i < 7; i++) {
+          const cx = ((i * 290 - cameraX * 0.14 + gameTime * 8) % (W + 260)) - 120;
+          const cy = 70 + (i % 3) * 42;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+          ctx.arc(cx + 22, cy - 8, 28, 0, Math.PI * 2);
+          ctx.arc(cx + 50, cy, 22, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Distant mountains / mesas
+        ctx.fillStyle = currentMapId === 'desert' ? '#c2410c' : '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(0, gY);
+        for (let x = 0; x <= W + 120; x += 120) {
+          const wx = x + cameraX * 0.2;
+          const h = currentMapId === 'desert'
+            ? 85 + Math.floor((Math.sin(wx * 0.0045) + 1) * 2.2) * 28
+            : 110 + Math.sin(wx * 0.004) * 58 + Math.cos(wx * 0.011) * 28;
+          ctx.lineTo(x, gY - h);
+        }
+        ctx.lineTo(W, gY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Mid hills / dunes
+        ctx.fillStyle = currentMapId === 'desert' ? '#d97706' : '#16a34a';
+        ctx.beginPath();
+        ctx.moveTo(0, gY);
+        for (let x = 0; x <= W + 90; x += 90) {
+          const wx = x + cameraX * 0.42;
+          const h = 42 + Math.sin(wx * 0.0065) * 28 + Math.cos(wx * 0.015) * 14;
+          ctx.lineTo(x, gY - h);
+        }
+        ctx.lineTo(W, gY);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawWorld() {
+        const gY = groundY();
+        // Ground strip
+        ctx.fillStyle = currentMapId === 'desert' ? '#eab308' : '#65a30d';
+        ctx.fillRect(0, gY, W, 16);
+        ctx.fillStyle = currentMapId === 'desert' ? '#b45309' : '#78350f';
+        ctx.fillRect(0, gY + 14, W, H - gY);
+
+        // Ground texture blocks
+        ctx.fillStyle = currentMapId === 'desert' ? '#92400e' : '#92400e';
+        const step = 64;
+        const start = Math.floor(cameraX / step) * step;
+        for (let wx = start; wx < cameraX + W + step; wx += step) {
+          const sx = wx - cameraX;
+          ctx.fillRect(sx + 6, gY + 26, 26, 12);
+          ctx.fillRect(sx + 34, gY + 46, 22, 10);
+        }
+
+        if (currentMapId === 'village') {
+          const hx = 60 - cameraX;
+          if (hx > -200 && hx < W + 60) {
+            ctx.fillStyle = '#fef3c7'; ctx.fillRect(hx, gY - 82, 104, 82);
+            ctx.fillStyle = '#b45309'; ctx.fillRect(hx + 34, gY - 46, 30, 46);
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath(); ctx.moveTo(hx - 18, gY - 80); ctx.lineTo(hx + 52, gY - 126); ctx.lineTo(hx + 122, gY - 80); ctx.closePath(); ctx.fill();
+          }
+          [370, 560, 960, 1210, 1620, 1910].forEach(tx => {
+            const sx = tx - cameraX;
+            if (sx < -60 || sx > W + 60) return;
+            ctx.fillStyle = '#78350f'; ctx.fillRect(sx - 8, gY - 68, 16, 68);
+            ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.arc(sx, gY - 86, 34, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(sx - 10, gY - 94, 22, 0, Math.PI * 2); ctx.fill();
+          });
+        } else {
+          // Desert camp tent & cacti
+          const tx = 160 - cameraX;
+          if (tx > -120 && tx < W + 120) {
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath(); ctx.moveTo(tx - 48, gY); ctx.lineTo(tx, gY - 68); ctx.lineTo(tx + 48, gY); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#fde68a';
+            ctx.beginPath(); ctx.moveTo(tx - 16, gY); ctx.lineTo(tx, gY - 38); ctx.lineTo(tx + 16, gY); ctx.closePath(); ctx.fill();
+          }
+          [460, 740, 1140, 1460, 1740, 2020, 2310].forEach(cx => {
+            const sx = cx - cameraX;
+            if (sx < -40 || sx > W + 40) return;
+            ctx.fillStyle = '#15803d';
+            ctx.fillRect(sx - 6, gY - 52, 12, 52);
+            ctx.fillRect(sx - 18, gY - 36, 12, 8);
+            ctx.fillRect(sx - 18, gY - 46, 6, 18);
+            ctx.fillRect(sx + 6, gY - 30, 12, 8);
+            ctx.fillRect(sx + 12, gY - 42, 6, 20);
+          });
+        }
+
+        // Platforms
+        curMap().platforms.forEach(p => {
+          const sx = p.x - cameraX;
+          const sy = gY - p.yOffset;
+          if (sx + p.w < 0 || sx > W) return;
+          ctx.fillStyle = currentMapId === 'desert' ? '#92400e' : '#854d0e';
+          ctx.fillRect(sx, sy, p.w, 16);
+          ctx.fillStyle = currentMapId === 'desert' ? '#fbbf24' : '#65a30d';
+          ctx.fillRect(sx, sy, p.w, 6);
+          ctx.fillStyle = '#713f12';
+          ctx.fillRect(sx + 12, sy + 16, 8, 18);
+          ctx.fillRect(sx + p.w - 20, sy + 16, 8, 18);
+        });
+
+        // Teleport Portal
+        const pt = curPortal();
+        const px = pt.x - cameraX;
+        if (px > -90 && px < W + 90) {
+          const unlocked = pt.toMap !== 'desert' || quest.index >= 3 || quest.status === 'done';
+          const pulse = Math.sin(gameTime * 5) * 4;
+          ctx.fillStyle = unlocked ? 'rgba(56,189,248,0.28)' : 'rgba(100,116,139,0.25)';
+          ctx.beginPath(); ctx.ellipse(px, gY - 46, 30 + pulse * 0.5, 48 + pulse, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = unlocked ? '#38bdf8' : '#94a3b8';
+          ctx.lineWidth = 4; ctx.stroke();
+          ctx.fillStyle = unlocked ? '#bae6fd' : '#cbd5e1';
+          ctx.font = 'bold 11px Inter'; ctx.textAlign = 'center';
+          ctx.fillText(unlocked ? pt.label : '🔒 Hạ Thủ Lĩnh trước', px, gY - 104);
+          if (isNearPortal() && mode === 'play') {
+            ctx.fillStyle = 'rgba(15,23,42,0.85)';
+            ctx.fillRect(px - 36, gY - 128, 72, 18);
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 10px Inter';
+            ctx.fillText('Bấm E vào', px, gY - 115);
+          }
+        }
+
+        // NPC
+        const n = curNpc();
+        const nx = n.x - cameraX;
+        if (nx > -60 && nx < W + 60) {
+          ctx.fillStyle = 'rgba(0,0,0,0.22)';
+          ctx.beginPath(); ctx.ellipse(nx, gY + 2, 18, 5, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = currentMapId === 'desert' ? '#0284c7' : '#7c3aed';
+          ctx.fillRect(nx - 14, gY - 42, 28, 42);
+          ctx.fillStyle = '#fbbf24'; ctx.fillRect(nx - 14, gY - 24, 28, 6);
+          ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(nx, gY - 52, 12, 0, Math.PI * 2); ctx.fill();
+          if (currentMapId === 'village') {
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath(); ctx.moveTo(nx - 8, gY - 47); ctx.lineTo(nx + 8, gY - 47); ctx.lineTo(nx, gY - 34); ctx.closePath(); ctx.fill();
+          }
+          ctx.fillStyle = '#d97706';
+          ctx.beginPath(); ctx.moveTo(nx - 22, gY - 60); ctx.lineTo(nx, gY - 74); ctx.lineTo(nx + 22, gY - 60); ctx.closePath(); ctx.fill();
+
+          ctx.font = 'bold 11px Inter'; ctx.textAlign = 'center';
+          ctx.fillStyle = '#fef08a';
+          ctx.fillText(n.name, nx, gY - 82);
+
+          if (quest && quest.status !== 'done' && QUEST_DEFS[quest.index].mapId === currentMapId && (quest.status === 'available' || quest.status === 'ready')) {
+            const bob = Math.sin(gameTime * 6) * 4;
+            ctx.fillStyle = quest.status === 'ready' ? '#4ade80' : '#fbbf24';
+            ctx.font = '900 22px Inter';
+            ctx.fillText(quest.status === 'ready' ? '?' : '!', nx, gY - 98 + bob);
+          }
+          if (isNearNpc() && mode === 'play') {
+            ctx.fillStyle = 'rgba(15,23,42,0.8)';
+            ctx.fillRect(nx - 34, gY - 122, 68, 18);
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 10px Inter';
+            ctx.fillText('Bấm E nói', nx, gY - 109);
+          }
+        }
+      }
+
+      function drawEnemies() {
+        enemies.forEach(e => {
+          if (!e.alive) return;
+          const sx = e.x - cameraX;
+          if (sx < -120 || sx > W + 120) return;
+
+          // Boss slam warning ring
+          if (e.isBoss && e.slamming > 0) {
+            ctx.fillStyle = e.kind === 'ancient'
+              ? `rgba(192,132,252,${0.2 + Math.sin(gameTime * 25) * 0.1})`
+              : `rgba(239,68,68,${0.18 + Math.sin(gameTime * 25) * 0.1})`;
+            ctx.beginPath(); ctx.ellipse(sx, e.y, 175, 22, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = e.kind === 'ancient' ? '#c084fc' : '#ef4444';
+            ctx.lineWidth = 3; ctx.stroke();
+          }
+
+          // Shadow
+          ctx.fillStyle = 'rgba(0,0,0,0.22)';
+          ctx.beginPath(); ctx.ellipse(sx, e.y + 2, e.w * 0.45, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+          ctx.save();
+          ctx.translate(sx, e.y);
+          if (e.hitFlash > 0) ctx.filter = 'brightness(1.85)';
+
+          if (e.kind === 'dummy') {
+            const sway = Math.sin(e.phase) * 0.04;
+            ctx.rotate(sway);
+            ctx.fillStyle = '#78350f'; ctx.fillRect(-5, -56, 10, 56);
+            ctx.fillStyle = '#d97706'; ctx.fillRect(-16, -42, 32, 26);
+            ctx.fillStyle = '#b45309'; ctx.fillRect(-24, -36, 48, 8);
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath(); ctx.arc(0, -52, 12, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#0f172a'; ctx.fillRect(-5, -55, 3, 3); ctx.fillRect(2, -55, 3, 3);
+          } else if (e.kind === 'beast') {
+            const hop = Math.abs(Math.sin(e.phase * 1.4)) * 5;
+            ctx.fillStyle = '#475569';
+            ctx.beginPath(); ctx.roundRect(-24, -38 - hop, 48, 34, 12); ctx.fill();
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath(); ctx.arc(e.dir * 10, -24 - hop, 4, 0, Math.PI * 2); ctx.fill();
+            // Ears/horns
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath(); ctx.moveTo(-14, -38 - hop); ctx.lineTo(-10, -50 - hop); ctx.lineTo(-4, -38 - hop); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(4, -38 - hop); ctx.lineTo(10, -50 - hop); ctx.lineTo(14, -38 - hop); ctx.fill();
+          } else if (e.kind === 'wolf') {
+            const run = Math.abs(Math.sin(e.phase * 2.2)) * 6;
+            ctx.fillStyle = '#0f766e';
+            ctx.beginPath(); ctx.roundRect(-26, -34 - run, 52, 28, 10); ctx.fill();
+            ctx.fillStyle = '#99f6e4';
+            ctx.beginPath(); ctx.moveTo(e.dir * 12, -34 - run); ctx.lineTo(e.dir * 20, -48 - run); ctx.lineTo(e.dir * 2, -34 - run); ctx.fill();
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath(); ctx.arc(e.dir * 14, -22 - run, 4, 0, Math.PI * 2); ctx.fill();
+          } else if (e.kind === 'scorpion') {
+            const bob = Math.sin(e.phase * 1.8) * 3;
+            ctx.fillStyle = '#7c2d12';
+            ctx.beginPath(); ctx.roundRect(-28, -32 + bob, 56, 26, 9); ctx.fill();
+            // Stinger tail
+            ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 6;
+            ctx.beginPath(); ctx.moveTo(-e.dir * 18, -22 + bob); ctx.quadraticCurveTo(-e.dir * 38, -56 + bob, -e.dir * 6, -54 + bob); ctx.stroke();
+            ctx.fillStyle = '#f87171';
+            ctx.beginPath(); ctx.arc(e.dir * 16, -20 + bob, 4, 0, Math.PI * 2); ctx.fill();
+          } else if (e.kind === 'desert_boss') {
+            const breathe = Math.sin(e.phase) * 3;
+            ctx.fillStyle = 'rgba(245,158,11,0.22)';
+            ctx.beginPath(); ctx.arc(0, -50, 58 + breathe, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#451a03';
+            ctx.beginPath(); ctx.roundRect(-40, -84 - breathe, 80, 76, 14); ctx.fill();
+            ctx.fillStyle = '#f59e0b'; ctx.fillRect(-40, -52 - breathe, 80, 12);
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath(); ctx.arc(e.dir * 15, -64 - breathe, 6, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath(); ctx.moveTo(-28, -82 - breathe); ctx.lineTo(-42, -104 - breathe); ctx.lineTo(-14, -84 - breathe); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(28, -82 - breathe); ctx.lineTo(42, -104 - breathe); ctx.lineTo(14, -84 - breathe); ctx.fill();
+          } else if (e.kind === 'ancient') {
+            const breathe = Math.sin(e.phase * 1.4) * 5;
+            ctx.fillStyle = 'rgba(168,85,247,0.28)';
+            ctx.beginPath(); ctx.arc(0, -54, 66 + breathe, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#3b0764';
+            ctx.beginPath(); ctx.roundRect(-42, -92 - breathe, 84, 84, 18); ctx.fill();
+            ctx.fillStyle = '#c084fc'; ctx.fillRect(-42, -52 - breathe, 84, 10);
+            ctx.fillStyle = '#f472b6';
+            ctx.beginPath(); ctx.arc(e.dir * 16, -68 - breathe, 7, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath(); ctx.moveTo(-26, -90 - breathe); ctx.lineTo(-40, -118 - breathe); ctx.lineTo(-12, -92 - breathe); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(26, -90 - breathe); ctx.lineTo(40, -118 - breathe); ctx.lineTo(12, -92 - breathe); ctx.fill();
+          } else {
+            const breathe = Math.sin(e.phase) * 3;
+            ctx.fillStyle = 'rgba(239,68,68,0.18)';
+            ctx.beginPath(); ctx.arc(0, -46, 52 + breathe, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#7f1d1d';
+            ctx.beginPath(); ctx.roundRect(-34, -76 - breathe, 68, 68, 16); ctx.fill();
+            ctx.fillStyle = '#fbbf24'; ctx.fillRect(-34, -40 - breathe, 68, 10);
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath(); ctx.arc(e.dir * 12, -56 - breathe, 6, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath(); ctx.moveTo(-24, -74 - breathe); ctx.lineTo(-34, -96 - breathe); ctx.lineTo(-12, -76 - breathe); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(24, -74 - breathe); ctx.lineTo(34, -96 - breathe); ctx.lineTo(12, -76 - breathe); ctx.fill();
+          }
+          ctx.restore();
+
+          // HP bar & Name
+          const bw = e.isBoss ? 92 : 52;
+          const by = e.y - e.h - 14;
+          ctx.fillStyle = 'rgba(15,23,42,0.75)';
+          ctx.fillRect(sx - bw / 2, by, bw, 6);
+          ctx.fillStyle = e.kind === 'ancient' ? '#c084fc' : (e.isBoss ? '#ef4444' : '#f97316');
+          ctx.fillRect(sx - bw / 2, by, bw * Math.max(0, e.hp / e.maxHp), 6);
+          ctx.font = e.isBoss ? 'bold 11px Inter' : 'bold 10px Inter';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = e.kind === 'ancient' ? '#e9d5ff' : (e.isBoss ? '#fecaca' : '#f8fafc');
+          ctx.fillText(e.name, sx, by - 4);
+        });
+      }
+
+      function drawPlayer() {
+        if (!player) return;
+        const r = RACES[player.raceId];
+        const sx = player.x - cameraX;
+        const sy = player.y;
+
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        ctx.beginPath(); ctx.ellipse(sx, sy + 2, 17, 5, 0, 0, Math.PI * 2); ctx.fill();
+
+        ctx.save();
+        ctx.translate(sx, sy);
+        if (player.hurtTimer > 0 && Math.floor(gameTime * 20) % 2 === 0) ctx.globalAlpha = 0.5;
+        ctx.scale(player.dir, 1);
+
+        const legSwing = Math.sin(player.walkAnim) * 7;
+
+        // Aura when using skill
+        if (player.skillAnim > 0) {
+          ctx.fillStyle = 'rgba(251,191,36,0.28)';
+          ctx.beginPath(); ctx.arc(0, -32, 34, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Tail/cape accent
+        if (player.raceId === 'chienlang') {
+          ctx.strokeStyle = '#78350f'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.moveTo(-10, -22); ctx.quadraticCurveTo(-26, -26, -22, -40); ctx.stroke();
+        }
+
+        // Legs
+        ctx.fillStyle = r.color;
+        ctx.fillRect(-10 + legSwing * 0.5, -18, 8, 18);
+        ctx.fillRect(2 - legSwing * 0.5, -18, 8, 18);
+
+        // Torso
+        ctx.fillStyle = r.color;
+        ctx.beginPath(); ctx.roundRect(-13, -44, 26, 28, 7); ctx.fill();
+        // Belt
+        ctx.fillStyle = r.accent;
+        ctx.fillRect(-13, -24, 26, 6);
+
+        // Head
+        ctx.fillStyle = r.skin;
+        ctx.beginPath(); ctx.arc(0, -52, 12, 0, Math.PI * 2); ctx.fill();
+        // Hair/Headband
+        ctx.fillStyle = r.hair;
+        ctx.beginPath();
+        ctx.arc(0, -55, 12, Math.PI, Math.PI * 2);
+        ctx.fill();
+        if (player.raceId === 'nhantam') {
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(-12, -58, 24, 4);
+        } else if (player.raceId === 'linhmoc') {
+          ctx.fillStyle = '#10b981';
+          ctx.beginPath(); ctx.arc(0, -67, 5, 0, Math.PI * 2); ctx.fill();
+        }
+        // Eye
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(4, -54, 3, 4);
+
+        // Punch / Attack slash
+        if (player.atkAnim > 0) {
+          ctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
+          ctx.beginPath();
+          ctx.arc(24, -32, 22, -Math.PI * 0.45, Math.PI * 0.45);
+          ctx.lineTo(14, -32);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function drawEffects() {
+        // Drops
+        drops.forEach(d => {
+          const sx = d.x - cameraX;
+          const bob = Math.sin(gameTime * 7 + d.x) * 3;
+          ctx.fillStyle = d.type === 'ancient_loot' ? '#c084fc' : (d.type === 'shard' ? '#fbbf24' : '#4ade80');
+          ctx.beginPath(); ctx.arc(sx, d.y + bob, d.type === 'ancient_loot' ? 12 : (d.type === 'shard' ? 9 : 7), 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(sx - 2, d.y + bob - 2, 2.5, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // Projectiles
+        projectiles.forEach(p => {
+          const sx = p.x - cameraX;
+          ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.arc(sx, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(sx, p.y, p.r * 0.48, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // Particles
+        particles.forEach(pt => {
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath(); ctx.arc(pt.x - cameraX, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        // Floating text
+        floats.forEach(f => {
+          ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+          ctx.font = `900 ${f.size}px Inter`;
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = 'rgba(15,23,42,0.85)';
+          ctx.lineWidth = 3;
+          ctx.strokeText(f.text, f.x - cameraX, f.y);
+          ctx.fillStyle = f.color;
+          ctx.fillText(f.text, f.x - cameraX, f.y);
+        });
+        ctx.globalAlpha = 1;
+      }
+
+      function render() {
+        ctx.save();
+        if (shakeTime > 0) {
+          ctx.translate((Math.random() - 0.5) * shakeMag * 2, (Math.random() - 0.5) * shakeMag * 2);
+        }
+        drawBackground();
+        drawWorld();
+        drawEnemies();
+        if (mode === 'play') drawPlayer();
+        drawEffects();
+        ctx.restore();
+      }
+
+      function loop(ts) {
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+        update(dt);
+        render();
+        rafId = requestAnimationFrame(loop);
+      }
+
+      // Keyboard Events
+      window.addEventListener('keydown', e => {
+        const k = e.key.toLowerCase();
+        if (['arrowleft','arrowright','arrowup',' '].includes(k)) e.preventDefault();
+        if (k === 'a' || k === 'arrowleft') keys.left = true;
+        if (k === 'd' || k === 'arrowright') keys.right = true;
+        if (k === 'w' || k === 'arrowup' || k === ' ') keys.jump = true;
+        if (k === 'j' || k === 'z') keys.atk = true;
+        if (k === 'k' || k === 'x') keys.skill = true;
+        if (k === 'h' && mode === 'play') performHeal();
+        if (k === 'u' && mode === 'play') {
+          if (document.getElementById('upgrade-modal').classList.contains('hidden')) openUpgrade();
+          else closeUpgrade();
+        }
+        if (k === 'e' && mode === 'play' && (isNearNpc() || isNearPortal())) {
+          if (!document.getElementById('npc-modal').classList.contains('hidden')) closeNpc();
+          else interactWorld();
+        }
+        if (k === 'escape') { closeUpgrade(); closeNpc(); closeSettings(); }
+      });
+
+      window.addEventListener('keyup', e => {
+        const k = e.key.toLowerCase();
+        if (k === 'a' || k === 'arrowleft') keys.left = false;
+        if (k === 'd' || k === 'arrowright') keys.right = false;
+        if (k === 'w' || k === 'arrowup' || k === ' ') keys.jump = false;
+        if (k === 'j' || k === 'z') keys.atk = false;
+        if (k === 'k' || k === 'x') keys.skill = false;
+      });
+
+      // Touch controls binding
+      function bindHold(id, keyName) {
+        const el = document.getElementById(id);
+        const start = ev => { ev.preventDefault(); sfx.unlock(); keys[keyName] = true; el.classList.add('active'); };
+        const end = ev => { ev.preventDefault(); keys[keyName] = false; el.classList.remove('active'); };
+        el.addEventListener('touchstart', start, { passive: false });
+        el.addEventListener('touchend', end, { passive: false });
+        el.addEventListener('touchcancel', end, { passive: false });
+        el.addEventListener('mousedown', start);
+        el.addEventListener('mouseup', end);
+        el.addEventListener('mouseleave', end);
+      }
+      bindHold('t-left', 'left');
+      bindHold('t-right', 'right');
+      bindHold('t-jump', 'jump');
+      bindHold('t-atk', 'atk');
+      bindHold('t-skill', 'skill');
+
+      document.getElementById('t-heal').addEventListener('click', () => performHeal());
+      document.getElementById('t-npc').addEventListener('click', () => interactWorld());
+
+      // UI Buttons
+      document.getElementById('btn-start').addEventListener('click', () => startGame(null));
+      document.getElementById('btn-continue').addEventListener('click', () => {
+        const saved = loadGame();
+        if (saved) startGame(saved);
+      });
+      document.getElementById('btn-upgrade').addEventListener('click', openUpgrade);
+      document.getElementById('btn-close-upgrade').addEventListener('click', closeUpgrade);
+      document.getElementById('upgrade-backdrop').addEventListener('click', closeUpgrade);
+      document.getElementById('btn-npc-close').addEventListener('click', closeNpc);
+      document.getElementById('npc-backdrop').addEventListener('click', closeNpc);
+      document.getElementById('btn-npc-action').addEventListener('click', handleNpcAction);
+
+      function openSettings() {
+        sfx.unlock();
+        modalOpen = true;
+        document.getElementById('settings-modal').classList.remove('hidden');
+      }
+      function closeSettings() {
+        document.getElementById('settings-modal').classList.add('hidden');
+        modalOpen = false;
+      }
+      document.getElementById('btn-settings').addEventListener('click', openSettings);
+      document.getElementById('btn-close-settings').addEventListener('click', closeSettings);
+      document.getElementById('btn-settings-done').addEventListener('click', closeSettings);
+      document.getElementById('settings-backdrop').addEventListener('click', closeSettings);
+
+      document.getElementById('btn-audio').addEventListener('click', () => {
+        sfx.muted = !sfx.muted;
+        document.getElementById('btn-audio').textContent = sfx.muted ? '🔇 Đang tắt' : '🔊 Đang bật';
+      });
+      document.getElementById('btn-toggle-touch').addEventListener('click', () => {
+        showTouch = !showTouch;
+        document.getElementById('btn-toggle-touch').textContent = showTouch ? 'Đang hiện' : 'Đang ẩn';
+        if (mode === 'play') {
+          document.getElementById('touch-controls').classList.toggle('hidden', !showTouch);
+        }
+      });
+      document.getElementById('btn-switch').addEventListener('click', () => {
+        mode = 'select';
+        modalOpen = false;
+        closeUpgrade(); closeNpc(); closeSettings();
+        document.getElementById('hud').classList.add('hidden');
+        document.getElementById('quest-mobile').classList.add('hidden');
+        document.getElementById('touch-controls').classList.add('hidden');
+        document.getElementById('zone-banner').classList.add('hidden');
+        document.getElementById('select-screen').classList.remove('hidden');
+        const saved = loadGame();
+        document.getElementById('btn-continue').classList.toggle('hidden', !saved);
+        renderRaceCards();
+      });
+
+      document.getElementById('btn-victory-continue').addEventListener('click', () => {
+        document.getElementById('victory-modal').classList.add('hidden');
+        modalOpen = false;
+      });
+      document.getElementById('btn-victory-restart').addEventListener('click', () => {
+        document.getElementById('victory-modal').classList.add('hidden');
+        document.getElementById('btn-switch').click();
+      });
+
+      // Init
+      window.addEventListener('load', () => {
+        renderRaceCards();
+        const saved = loadGame();
+        if (saved && saved.player && RACES[saved.player.raceId]) {
+          selectedRaceId = saved.player.raceId;
+          document.getElementById('btn-continue').classList.remove('hidden');
+          renderRaceCards();
+        }
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(loop);
+      });
+    })();
+  </script>
+</body>
+</html>
