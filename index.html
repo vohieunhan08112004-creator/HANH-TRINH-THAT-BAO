@@ -608,6 +608,7 @@
       let player = null;
       let enemies = [];
       let projectiles = [];
+      let enemyProjectiles = [];
       let particles = [];
       let floats = [];
       let drops = [];
@@ -753,6 +754,7 @@
         projectiles = [];
         particles = [];
         drops = [];
+        enemyProjectiles = [];
         enemies = createEnemies(toMap);
         cameraX = Math.max(0, Math.min(WORLD_W - W, player.x - W * 0.42));
         lastZone = '';
@@ -962,6 +964,7 @@
         roamingBoss = { active: false, mapId: 'village', timer: 14, x: 1480 };
         enemies = createEnemies(currentMapId);
         projectiles = [];
+        enemyProjectiles = [];
         particles = [];
         floats = [];
         drops = [];
@@ -1153,13 +1156,14 @@
       }
 
       // Combat Actions
-      function damageEnemy(e, rawDmg, knockDir = 1, isSkill = false) {
+      function damageEnemy(e, rawDmg, knockDir = 1, isSkill = false, hitType = 'melee') {
         if (!e.alive) return;
         const isCrit = Math.random() * 100 < player.crit;
         const dmg = Math.max(1, Math.round(rawDmg * (0.92 + Math.random() * 0.16) * (isCrit ? 1.8 : 1)));
         e.hp -= dmg;
         e.hitFlash = 0.14;
         e.aggro = true;
+        e.lastHitType = hitType;
         e.hurtVx = knockDir * (e.isBoss ? 85 : 185);
 
         player.power += Math.max(1, Math.floor(e.powerGain * 0.05));
@@ -1271,8 +1275,8 @@
         if (r.skill.type === 'beam') {
           projectiles.push({
             x: player.x + player.dir * 26, y: player.y - 34,
-            vx: player.dir * 540, dmg: player.atk * r.skill.mult,
-            color: r.accent, r: 13, life: 1.0, dir: player.dir, piercing: false
+            vx: player.dir * 500, dmg: player.atk * r.skill.mult,
+            color: r.accent, r: 13, life: 0.56, dir: player.dir, piercing: false
           });
         } else if (r.skill.type === 'mystic') {
           const heal = Math.round(player.maxHp * r.skill.healPct);
@@ -1281,8 +1285,8 @@
           spawnParticles(player.x, player.y - 32, '#4ade80', 14, 130);
           projectiles.push({
             x: player.x + player.dir * 22, y: player.y - 34,
-            vx: player.dir * 420, dmg: player.atk * r.skill.mult,
-            color: '#6ee7b7', r: 15, life: 0.75, dir: player.dir, piercing: true
+            vx: player.dir * 440, dmg: player.atk * r.skill.mult,
+            color: '#6ee7b7', r: 15, life: 0.58, dir: player.dir, piercing: true
           });
         } else {
           // Nova burst + dash
@@ -1427,7 +1431,9 @@
               e.hp = e.maxHp;
               e.x = e.homeX;
               e.aggro = false;
+              e.lastHitType = 'melee';
               e.slamming = 0;
+              e.rangedCharge = 0;
               e.alive = true;
               spawnParticles(e.x, e.y - e.h * 0.5, '#cbd5e1', 8, 90);
             }
@@ -1447,12 +1453,40 @@
           if (e.kind !== 'dummy') {
             const dx = player.x - e.x;
             const dist = Math.abs(dx);
-            const playerInZone = player.x >= minX - 70 && player.x <= maxX + 70 && player.x > curMap().safeTo;
+            const isRangedFight = e.lastHitType === 'ranged';
+            // Keep enemy tethered to [minX, maxX], only widen aggro retention for ranged duels
+            const aggroRange = isRangedFight ? (e.isBoss ? 390 : 330) : (e.patrol + 70);
+            const playerInZone = dist <= aggroRange && player.x > curMap().safeTo;
 
-            // Drop aggro if player leaves this enemy's territory
             if (e.aggro && !playerInZone) {
               e.aggro = false;
               e.slamming = 0;
+              e.rangedCharge = 0;
+            }
+
+            // Telegraphed boss/enemy ranged blast release
+            if (e.rangedCharge > 0) {
+              e.rangedCharge -= dt;
+              if (e.rangedCharge <= 0) {
+                const shotDir = Math.sign(player.x - e.x) || e.dir;
+                e.dir = shotDir;
+                const speed = e.isBoss ? 390 : 350;
+                const rangeLife = e.isBoss ? 0.96 : 0.9; // Boss ~374px, mob ~315px (outranges safe-spot)
+                const shotDmg = e.isBoss ? Math.round(e.atk * 1.55) : Math.round(e.atk * 1.05);
+                const shotColor = e.kind === 'ancient' ? '#c084fc' : (e.isBoss ? '#f87171' : '#fb923c');
+                enemyProjectiles.push({
+                  x: e.x + shotDir * (e.w * 0.45),
+                  y: gY - 28, // easily jump-dodgeable (player jump peak ~112px)
+                  vx: shotDir * speed,
+                  dmg: shotDmg,
+                  color: shotColor,
+                  r: e.isBoss ? 15 : 10,
+                  life: rangeLife,
+                  dir: shotDir
+                });
+                sfx.tone(e.isBoss ? 260 : 340, 0.16, 'sawtooth', 0.08, -120);
+              }
+              return;
             }
 
             if (e.isBoss && e.slamming > 0) {
@@ -1470,21 +1504,35 @@
 
             if (e.aggro && playerInZone) {
               e.dir = Math.sign(dx) || -1;
-              if (dist > (e.isBoss ? 70 : 48)) {
-                e.x = Math.min(maxX, Math.max(minX, e.x + e.dir * e.speed * dt));
-              }
-              if (e.isBoss) {
-                e.slamTimer -= dt;
-                if (e.slamTimer <= 0 && dist < 175) {
-                  e.slamTimer = e.kind === 'ancient' ? 3.8 : 4.4;
-                  e.slamming = 0.85;
-                  addFloat(e.x, e.y - e.h - 20, 'CẢNH BÁO! NHẢY!', '#f87171', 14);
-                  return;
+
+              // Mirror player's style: ranged hit -> enemy fires ranged blast back!
+              if (isRangedFight) {
+                if (dist > 140) {
+                  e.x = Math.min(maxX, Math.max(minX, e.x + e.dir * e.speed * 0.55 * dt));
                 }
-              }
-              if (dist < (e.isBoss ? 78 : 56) && Math.abs(player.y - e.y) < 55 && e.atkCd <= 0) {
-                e.atkCd = e.isBoss ? 1.4 : 1.25;
-                damagePlayer(e.atk, e.dir);
+                if (e.atkCd <= 0) {
+                  e.atkCd = e.isBoss ? 1.85 : 1.75;
+                  e.rangedCharge = e.isBoss ? 0.38 : 0.26;
+
+                }
+              } else {
+                // Melee hit -> enemy fights back in melee (with boss slam)
+                if (dist > (e.isBoss ? 70 : 48)) {
+                  e.x = Math.min(maxX, Math.max(minX, e.x + e.dir * e.speed * dt));
+                }
+                if (e.isBoss) {
+                  e.slamTimer -= dt;
+                  if (e.slamTimer <= 0 && dist < 175) {
+                    e.slamTimer = e.kind === 'ancient' ? 3.8 : 4.4;
+                    e.slamming = 0.85;
+                    addFloat(e.x, e.y - e.h - 20, 'CẢNH BÁO! NHẢY!', '#f87171', 14);
+                    return;
+                  }
+                }
+                if (dist < (e.isBoss ? 78 : 56) && Math.abs(player.y - e.y) < 55 && e.atkCd <= 0) {
+                  e.atkCd = e.isBoss ? 1.4 : 1.25;
+                  damagePlayer(e.atk, e.dir);
+                }
               }
             } else {
               // Calm patrol strictly inside [minX, maxX]
@@ -1504,11 +1552,29 @@
           for (const e of enemies) {
             if (!e.alive) continue;
             if (Math.abs(p.x - e.x) < e.w * 0.55 + p.r && Math.abs(p.y - (e.y - e.h * 0.5)) < e.h * 0.6 + p.r) {
-              damageEnemy(e, p.dmg, p.dir, true);
+              damageEnemy(e, p.dmg, p.dir, true, 'ranged');
               if (!p.piercing) { remove = true; break; }
             }
           }
           if (remove) projectiles.splice(i, 1);
+        }
+
+        // Enemy Projectiles (dodgeable by jumping over)
+        for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
+          const p = enemyProjectiles[i];
+          p.x += p.vx * dt;
+          p.life -= dt;
+          let remove = p.life <= 0 || p.x < curMap().safeTo || p.x > WORLD_W;
+          if (!remove && player.hurtTimer <= 0) {
+            const px = player.x;
+            const py = player.y - player.h * 0.45;
+            if (Math.abs(p.x - px) < player.w * 0.45 + p.r && Math.abs(p.y - py) < player.h * 0.42 + p.r) {
+              damagePlayer(p.dmg, p.dir);
+              spawnParticles(p.x, p.y, p.color, 10, 140);
+              remove = true;
+            }
+          }
+          if (remove) enemyProjectiles.splice(i, 1);
         }
 
         // Drops
@@ -1796,6 +1862,17 @@
           const sx = e.x - cameraX;
           if (sx < -120 || sx > W + 120) return;
 
+          // Ranged blast charging telegraph orb
+          if (e.rangedCharge > 0) {
+            const pulse = 8 + Math.sin(gameTime * 35) * 4;
+            const cx = sx + e.dir * (e.w * 0.45);
+            const cy = e.y - 28;
+            ctx.fillStyle = e.kind === 'ancient' ? 'rgba(192,132,252,0.55)' : 'rgba(248,113,113,0.55)';
+            ctx.beginPath(); ctx.arc(cx, cy, (e.isBoss ? 18 : 12) + pulse * 0.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath(); ctx.arc(cx, cy, e.isBoss ? 8 : 5, 0, Math.PI * 2); ctx.fill();
+          }
+
           // Boss slam warning ring
           if (e.isBoss && e.slamming > 0) {
             ctx.fillStyle = e.kind === 'ancient'
@@ -1993,6 +2070,18 @@
           ctx.beginPath(); ctx.arc(sx, p.y, p.r, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#ffffff';
           ctx.beginPath(); ctx.arc(sx, p.y, p.r * 0.48, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // Enemy Projectiles
+        enemyProjectiles.forEach(p => {
+          const sx = p.x - cameraX;
+          ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.arc(sx, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = '#fef9c3';
+          ctx.beginPath(); ctx.arc(sx, p.y, p.r * 0.42, 0, Math.PI * 2); ctx.fill();
         });
 
         // Particles
