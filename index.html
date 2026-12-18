@@ -682,7 +682,7 @@
             kind, name: 'Dã Thú Rừng Thấp', x, homeX: x, y: gY, w: 48, h: 46,
             hp: 220, maxHp: 220, atk: 18, powerGain: 36, potGain: 28, goldGain: 12,
             alive: true, respawn: 0, dir: -1, hitFlash: 0, hurtVx: 0, atkCd: 1.2, phase: Math.random() * 6,
-            patrol: 95, speed: 102
+            patrol: 70, speed: 102
           };
         }
         if (kind === 'wolf') {
@@ -690,7 +690,7 @@
             kind, name: 'Sói Gió', x, homeX: x, y: gY, w: 54, h: 48,
             hp: 460, maxHp: 460, atk: 28, powerGain: 85, potGain: 65, goldGain: 28,
             alive: true, respawn: 0, dir: -1, hitFlash: 0, hurtVx: 0, atkCd: 1.05, phase: Math.random() * 6,
-            patrol: 125, speed: 145
+            patrol: 80, speed: 145
           };
         }
         if (kind === 'scorpion') {
@@ -698,7 +698,7 @@
             kind, name: 'Bọ Cạp Cát', x, homeX: x, y: gY, w: 58, h: 50,
             hp: 720, maxHp: 720, atk: 38, powerGain: 135, potGain: 105, goldGain: 42,
             alive: true, respawn: 0, dir: -1, hitFlash: 0, hurtVx: 0, atkCd: 1.15, phase: Math.random() * 6,
-            patrol: 100, speed: 112
+            patrol: 75, speed: 112
           };
         }
         if (kind === 'desert_boss') {
@@ -706,7 +706,7 @@
             kind, name: 'Thiết Giáp Sa Mạc', x, homeX: x, y: gY, w: 82, h: 92,
             hp: 2400, maxHp: 2400, atk: 58, powerGain: 520, potGain: 400, goldGain: 240,
             alive: true, respawn: 0, dir: -1, hitFlash: 0, hurtVx: 0, atkCd: 1.4, phase: 0,
-            patrol: 135, speed: 124, slamTimer: 3.4, slamming: 0, isBoss: true
+            patrol: 95, speed: 124, slamTimer: 3.4, slamming: 0, isBoss: true
           };
         }
         if (kind === 'ancient') {
@@ -714,14 +714,14 @@
             kind, name: 'Ma Thú Cổ Đại', x, homeX: x, y: gY, w: 88, h: 102,
             hp: 1850, maxHp: 1850, atk: 48, powerGain: 350, potGain: 280, goldGain: 160,
             alive: true, respawn: 0, dir: -1, hitFlash: 0, hurtVx: 0, atkCd: 1.35, phase: 0,
-            patrol: 180, speed: 130, slamTimer: 3.2, slamming: 0, isBoss: true, noRespawn: true
+            patrol: 115, speed: 130, slamTimer: 3.2, slamming: 0, isBoss: true, noRespawn: true
           };
         }
         return {
           kind: 'boss', name: 'Thủ Lĩnh Đồi Nhỏ', x, homeX: x, y: gY, w: 72, h: 86,
           hp: 960, maxHp: 960, atk: 36, powerGain: 180, potGain: 140, goldGain: 85,
           alive: true, respawn: 0, dir: -1, hitFlash: 0, hurtVx: 0, atkCd: 1.5, phase: 0,
-          patrol: 130, speed: 118, slamTimer: 3.8, slamming: 0, isBoss: true
+          patrol: 95, speed: 118, slamTimer: 3.8, slamming: 0, isBoss: true
         };
       }
 
@@ -1159,6 +1159,7 @@
         const dmg = Math.max(1, Math.round(rawDmg * (0.92 + Math.random() * 0.16) * (isCrit ? 1.8 : 1)));
         e.hp -= dmg;
         e.hitFlash = 0.14;
+        e.aggro = true;
         e.hurtVx = knockDir * (e.isBoss ? 85 : 185);
 
         player.power += Math.max(1, Math.floor(e.powerGain * 0.05));
@@ -1425,6 +1426,8 @@
             if (e.respawn <= 0) {
               e.hp = e.maxHp;
               e.x = e.homeX;
+              e.aggro = false;
+              e.slamming = 0;
               e.alive = true;
               spawnParticles(e.x, e.y - e.h * 0.5, '#cbd5e1', 8, 90);
             }
@@ -1433,13 +1436,24 @@
           e.hitFlash = Math.max(0, e.hitFlash - dt);
           e.atkCd = Math.max(0, e.atkCd - dt);
           e.phase += dt * 3;
+          const maxRange = e.patrol || 60;
+          const minX = Math.max(curMap().safeTo + 30, e.homeX - maxRange);
+          const maxX = Math.min(WORLD_W - 60, e.homeX + maxRange);
+
           e.x += e.hurtVx * dt;
           e.hurtVx *= Math.pow(0.01, dt);
-          e.x = Math.min(WORLD_W - 60, Math.max(curMap().safeTo + 30, e.x));
+          e.x = Math.min(maxX, Math.max(minX, e.x));
 
           if (e.kind !== 'dummy') {
             const dx = player.x - e.x;
             const dist = Math.abs(dx);
+            const playerInZone = player.x >= minX - 70 && player.x <= maxX + 70 && player.x > curMap().safeTo;
+
+            // Drop aggro if player leaves this enemy's territory
+            if (e.aggro && !playerInZone) {
+              e.aggro = false;
+              e.slamming = 0;
+            }
 
             if (e.isBoss && e.slamming > 0) {
               e.slamming -= dt;
@@ -1447,17 +1461,17 @@
                 sfx.bossSlam();
                 shake(9, 0.25);
                 spawnParticles(e.x, gY - 8, e.kind === 'ancient' ? '#c084fc' : '#ef4444', 24, 240);
-                if (Math.abs(player.x - e.x) < 175 && player.y > gY - 60 && player.hurtTimer <= 0) {
+                if (e.aggro && Math.abs(player.x - e.x) < 175 && player.y > gY - 60 && player.hurtTimer <= 0) {
                   damagePlayer(e.atk * 1.4, Math.sign(player.x - e.x) || -1);
                 }
               }
               return;
             }
 
-            if (dist < (e.isBoss ? 380 : 250) && player.x > curMap().safeTo) {
+            if (e.aggro && playerInZone) {
               e.dir = Math.sign(dx) || -1;
               if (dist > (e.isBoss ? 70 : 48)) {
-                e.x += e.dir * e.speed * dt;
+                e.x = Math.min(maxX, Math.max(minX, e.x + e.dir * e.speed * dt));
               }
               if (e.isBoss) {
                 e.slamTimer -= dt;
@@ -1473,8 +1487,10 @@
                 damagePlayer(e.atk, e.dir);
               }
             } else {
-              if (Math.abs(e.x - e.homeX) > e.patrol) e.dir = Math.sign(e.homeX - e.x);
-              e.x += e.dir * e.speed * 0.45 * dt;
+              // Calm patrol strictly inside [minX, maxX]
+              if (e.x <= minX + 2) e.dir = 1;
+              else if (e.x >= maxX - 2) e.dir = -1;
+              e.x = Math.min(maxX, Math.max(minX, e.x + e.dir * e.speed * 0.4 * dt));
             }
           }
         });
